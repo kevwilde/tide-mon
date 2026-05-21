@@ -12,6 +12,9 @@
   <!-- Alpine.js (defer so it initialises after DOM + our scripts) -->
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
+  <!-- Intro.js – onboarding tour -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intro.js/7.2.0/introjs.min.css" />
+
   <style>
     [x-cloak] { display: none !important; }
 
@@ -195,6 +198,66 @@
       font-size: 13px; line-height: 1;
       opacity: 0.75;
     }
+
+    /* ── Intro.js – dark ocean theme ─────────────────────────────────── */
+    .introjs-overlay { opacity: 0.65 !important; }
+
+    .introjs-helperLayer {
+      box-shadow: rgba(8,32,64,0.78) 0 0 0 5000px,
+                  rgba(56,189,248,0.50) 0 0 0 2px !important;
+      border-radius: 6px !important;
+    }
+
+    .introjs-tooltip {
+      background: #0c4a6e;
+      color: #e0f2fe;
+      border: 1px solid #075985;
+      border-radius: 10px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+      min-width: 280px; max-width: 340px;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+    }
+    .introjs-tooltip-title {
+      color: #38bdf8 !important;
+      font-size: 14px; font-weight: 700;
+      border-bottom: 1px solid rgba(7,89,133,0.6);
+      padding-bottom: 8px;
+    }
+    .introjs-tooltiptext {
+      color: #e0f2fe; font-size: 12px; line-height: 1.65;
+    }
+    .introjs-tooltipbuttons {
+      border-top: 1px solid rgba(7,89,133,0.5);
+    }
+    .introjs-button {
+      background: #0369a1 !important;
+      border: 1px solid #0369a1 !important;
+      color: #fff !important;
+      border-radius: 6px !important;
+      font-size: 11px; text-shadow: none !important;
+    }
+    .introjs-button:hover, .introjs-button:focus {
+      background: #0284c7 !important;
+      border-color: #38bdf8 !important;
+      color: #fff !important;
+      box-shadow: none !important;
+    }
+    .introjs-skipbutton { color: #7dd3fc !important; font-size: 16px !important; }
+    .introjs-skipbutton:hover { color: #bae6fd !important; background: transparent !important; }
+    .introjs-bullets a       { background: rgba(7,89,133,0.7) !important; }
+    .introjs-bullets a.active,
+    .introjs-bullets a:hover { background: #38bdf8 !important; width: 14px !important; }
+    /* Arrows – must match tooltip background */
+    .introjs-arrow.top,
+    .introjs-arrow.top-right,
+    .introjs-arrow.top-middle   { border-bottom-color: #0c4a6e !important; }
+    .introjs-arrow.bottom,
+    .introjs-arrow.bottom-right,
+    .introjs-arrow.bottom-middle { border-top-color:    #0c4a6e !important; }
+    .introjs-arrow.left,
+    .introjs-arrow.left-bottom  { border-right-color:  #0c4a6e !important; }
+    .introjs-arrow.right,
+    .introjs-arrow.right-bottom { border-left-color:   #0c4a6e !important; }
   </style>
 </head>
 
@@ -243,6 +306,19 @@
 
   <div id="count-badge" style="display:none"></div>
 
+  <!-- '?' replay button — shown after first tour completes -->
+  <button id="intro-replay-btn"
+          onclick="startIntroTour()"
+          title="Rondleiding opnieuw starten"
+          style="display:none; position:fixed; bottom:20px; right:16px; z-index:950;
+                 width:32px; height:32px; border-radius:50%;
+                 background:rgba(12,74,110,0.88); border:1px solid #075985;
+                 color:#7dd3fc; font-size:15px; font-weight:700;
+                 align-items:center; justify-content:center;
+                 cursor:pointer; transition:background 0.15s, color 0.15s;">
+    ?
+  </button>
+
   <!-- ── Tide table panel ─────────────────────────────────────────────── -->
   <div id="table-panel" x-show="view === 'table'" x-cloak
        x-transition:enter="transition-opacity duration-150"
@@ -274,6 +350,7 @@
 
   <script src="tide-utils.js"></script>
   <script src="rws.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/intro.js/7.2.0/intro.min.js"></script>
   <script>
     // ── Alpine component ───────────────────────────────────────────────
     function homeApp() {
@@ -604,6 +681,121 @@
     }
 
     loadMarkers();
+
+    // ── Intro.js onboarding tour ──────────────────────────────────────
+    // Shows once per browser (localStorage flag). Users can replay via
+    // the '?' button that appears after the tour completes.
+
+    function startIntroTour() {
+      const mapBtn   = document.querySelector('.view-toggle .view-btn:first-child');
+      const tableBtn = document.querySelector('.view-toggle .view-btn:last-child');
+
+      introJs().setOptions({
+        steps: [
+          // ── Step 1: floating welcome ───────────────────────────────
+          {
+            title: 'Stroming Oosterschelde',
+            intro: `
+              <p style="margin-bottom:10px;line-height:1.6;">
+                Dit dashboard helpt je duiken plannen op de Oosterschelde
+                op basis van live stroomdata van Rijkswaterstaat.
+              </p>
+              <p style="margin-bottom:7px;">
+                <strong style="color:#38bdf8">📍 Op de duiklocatie</strong><br>
+                Bekijk de actuele stroomsnelheid en het duikvenster
+                rondom de kentering bij jouw locatie.
+              </p>
+              <p>
+                <strong style="color:#38bdf8">📅 Vooruit plannen</strong><br>
+                Gebruik de jaarkalender om te zoeken naar geschikte
+                duikdagen op doodtij, gemiddeld getij of springtij.
+              </p>`,
+          },
+          // ── Step 2: map view (short-term, flow prognosis) ─────────
+          {
+            element: mapBtn,
+            title: 'Kaartweergave – dag van de duik',
+            intro: `
+              <p style="margin-bottom:8px;line-height:1.6;">
+                Tik op een locatiepin om het <strong>stroomdashboard</strong>
+                te openen. Daar zie je de huidige stroomsnelheid en een grafiek
+                van de komende dagen.
+              </p>
+              <p style="margin-bottom:8px;line-height:1.6;">
+                Duikvensters worden berekend uit de
+                <strong>Scaldis-Oost stromingsprognose</strong> —
+                een hydrodynamisch model van Rijkswaterstaat dat actuele
+                stroomsnelheden (m/s) levert tot <strong>±&thinsp;3 dagen vooruit</strong>.
+              </p>
+              <p style="color:#7dd3fc;font-size:11px;">
+                Bron: RWsOS Scaldis-Oost &nbsp;·&nbsp;
+                Nauwkeurigheid: <span style="color:#4ade80;font-weight:600">hoog</span>
+                (kortetermijn)
+              </p>`,
+            position: 'bottom',
+          },
+          // ── Step 3: table view (long-term, astronomical) ──────────
+          {
+            element: tableBtn,
+            title: 'Jaarplanning – astronomisch getij',
+            intro: `
+              <p style="margin-bottom:8px;line-height:1.6;">
+                De <strong>getijdentabel</strong> toont HW/LW-tijden voor een
+                volledig jaar, gebaseerd op <strong>astronomische RWS-getijdata</strong>
+                van het station Stavenisse.
+              </p>
+              <p style="margin-bottom:8px;line-height:1.6;">
+                Voorbij de prognoseperiode van ±&thinsp;3 dagen worden
+                duikvensters <em>geschat</em> via een sinusoïdaal stroommodel
+                op basis van de getijamplitude. Handig voor langetermijnplanning,
+                maar minder precies dan de kortetermijnprognose.
+              </p>
+              <p style="color:#7dd3fc;font-size:11px;">
+                Bron: RWS astronomisch (STAV) &nbsp;·&nbsp;
+                Nauwkeurigheid HW/LW: <span style="color:#4ade80;font-weight:600">goed</span>
+                &nbsp;·&nbsp;
+                Vensters &gt;3 d: <span style="color:#fbbf24;font-weight:600">globaal</span>
+              </p>`,
+            position: 'bottom',
+          },
+        ],
+
+        nextLabel:          'Volgende →',
+        prevLabel:          '← Vorige',
+        doneLabel:          'Aan de slag',
+        skipLabel:          '✕',
+        showStepNumbers:    false,
+        showBullets:        true,
+        showProgress:       false,
+        exitOnOverlayClick: true,
+        scrollToElement:    false,
+        disableInteraction: false,
+      })
+      .oncomplete(() => _markToured())
+      .onexit(    () => _markToured())
+      .start();
+    }
+
+    function _markToured() {
+      localStorage.setItem('tide-mon-intro-done', '1');
+      // Reveal the '?' replay button
+      const btn = document.getElementById('intro-replay-btn');
+      if (btn) btn.style.display = 'flex';
+    }
+
+    function startIntroIfFirstVisit() {
+      // Short delay: let Alpine.js finish painting + map tiles start loading
+      setTimeout(() => {
+        if (!localStorage.getItem('tide-mon-intro-done')) {
+          startIntroTour();
+        } else {
+          const btn = document.getElementById('intro-replay-btn');
+          if (btn) btn.style.display = 'flex';
+        }
+      }, 500);
+    }
+
+    startIntroIfFirstVisit();
   </script>
 </body>
 </html>
