@@ -199,6 +199,30 @@
       opacity: 0.75;
     }
 
+    /* ── Map theme filter ────────────────────────────────────────────── */
+    .leaflet-tile-pane { transition: filter 0.4s ease; }
+    .map-theme-oceaan  .leaflet-tile-pane {
+      filter: sepia(0.9) hue-rotate(185deg) saturate(3) brightness(0.72);
+    }
+
+    /* ── Map theme switcher control ──────────────────────────────────── */
+    #map-theme-ctrl {
+      position: fixed; bottom: 24px; left: 10px; z-index: 900;
+      display: flex; gap: 2px;
+      background: rgba(12,74,110,0.88); border: 1px solid #075985;
+      border-radius: 8px; padding: 3px;
+    }
+    .theme-btn {
+      display: flex; align-items: center; justify-content: center;
+      padding: 3px 9px; height: 26px;
+      border: none; cursor: pointer;
+      border-radius: 5px; background: transparent;
+      color: #7dd3fc; font-size: 10px; font-weight: 600; letter-spacing: 0.03em;
+      white-space: nowrap; transition: background 0.15s, color 0.15s;
+    }
+    .theme-btn:hover  { background: rgba(56,189,248,0.15); color: #bae6fd; }
+    .theme-btn.active { background: #0369a1; color: #fff; }
+
     /* ── Intro.js – dark ocean theme ─────────────────────────────────── */
     .introjs-overlay { opacity: 0.65 !important; }
 
@@ -305,6 +329,12 @@
   </div>
 
   <div id="count-badge" style="display:none"></div>
+
+  <!-- ── Map theme switcher ───────────────────────────────────────────── -->
+  <div id="map-theme-ctrl" x-show="view === 'map'">
+    <button class="theme-btn" id="theme-btn-standaard" onclick="setMapTheme('standaard')">standaard</button>
+    <button class="theme-btn" id="theme-btn-oceaan"    onclick="setMapTheme('oceaan')">oceaan</button>
+  </div>
 
   <!-- '?' replay button — shown after first tour completes -->
   <button id="intro-replay-btn"
@@ -681,6 +711,26 @@
     }
 
     loadMarkers();
+
+    // ── Map theme switcher ────────────────────────────────────────────
+    const MAP_THEMES = ['standaard', 'oceaan'];
+
+    function setMapTheme(theme) {
+      // Remove all theme classes from map container
+      MAP_THEMES.forEach(t => map.getContainer().classList.remove(`map-theme-${t}`));
+      if (theme !== 'standaard') {
+        map.getContainer().classList.add(`map-theme-${theme}`);
+      }
+      // Update button states
+      MAP_THEMES.forEach(t => {
+        const btn = document.getElementById(`theme-btn-${t}`);
+        if (btn) btn.classList.toggle('active', t === theme);
+      });
+      localStorage.setItem('tide-mon-map-theme', theme);
+    }
+
+    // Restore saved theme (default: oceaan — matches dark UI palette)
+    setMapTheme(localStorage.getItem('tide-mon-map-theme') || 'oceaan');
 
     // ── Intro.js onboarding tour ──────────────────────────────────────
     // Shows once per browser (localStorage flag). Users can replay via
