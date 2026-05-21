@@ -433,8 +433,9 @@
           day.range_cm = Math.max(...hws.map(e => e.height_cm)) -
                          Math.min(...lws.map(e => e.height_cm));
         }
-        // Mark daytime HW (08:00–17:00) for the left-border highlight
-        day.hasDaytimeHW = hws.some(e => { const h = hourInTZ(e.time); return h >= 8 && h < 17; });
+        // Mark any extreme (HW or LW) in the acceptable window (08:00–21:59)
+        const inWindow = e => { const h = hourInTZ(e.time); return h >= 8 && h <= 21; };
+        day.hasDaytimeHW = [...hws, ...lws].some(inWindow);
       }
 
       // Third pass: compute data-driven thresholds and classify
@@ -459,9 +460,8 @@
       return events.map(e => {
         const cls = e.type === 'hoogwater' ? 'hw' : 'lw';
         const lbl = e.type === 'hoogwater' ? 'HW' : 'LW';
-        // Subtle outline on daytime HW chips (08:00–17:00)
-        const dt  = e.type === 'hoogwater' &&
-                    (() => { const h = hourInTZ(e.time); return h >= 8 && h < 17; })();
+        // Outline any chip (HW or LW) that falls in the acceptable window (08:00–21:59)
+        const dt  = (() => { const h = hourInTZ(e.time); return h >= 8 && h <= 21; })();
         return `<span class="ev-chip ${cls}${dt ? ' daytime' : ''}">${lbl}&nbsp;${fmtTime(e.time)}</span>`;
       }).join('');
     }
