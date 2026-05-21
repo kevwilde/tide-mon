@@ -188,6 +188,13 @@
     .q-gemiddeld { color: #fbbf24; background: rgba(251,191,36,0.14); }
     .q-spring    { color: #f87171; background: rgba(248,113,113,0.14); }
     .q-onbekend  { color: #7dd3fc; background: rgba(125,211,252,0.08); }
+
+    /* ── Moon phase badge (inline, right of range pill) ─────────────── */
+    .moon-badge {
+      flex-shrink: 0;
+      font-size: 13px; line-height: 1;
+      opacity: 0.75;
+    }
   </style>
 </head>
 
@@ -348,6 +355,43 @@
       return 'spring';
     }
 
+    // ══════════════════════════════════════════════════════════════════
+    // Moon phase (Julian Date method — no API, works for any date)
+    // ══════════════════════════════════════════════════════════════════
+
+    const LUNAR_CYCLE = 29.530588853;
+    // Known new moon: 2000-01-06 18:14 UTC → JD 2451550.26
+    const NEW_MOON_JD = 2451550.26;
+
+    function julianDate(date) {
+      return date.getTime() / 86400000 + 2440587.5;
+    }
+
+    function moonAge(date) {
+      // Days since last new moon (0 = new moon, ~14.77 = full moon)
+      const jd = julianDate(date);
+      return ((jd - NEW_MOON_JD) % LUNAR_CYCLE + LUNAR_CYCLE) % LUNAR_CYCLE;
+    }
+
+    // Four named phases (≈ every 7 days) — shown as divider rows
+    const MOON_PHASES = [
+      { key: 'new',    minAge:  0,     label: 'Nieuwe Maan',     emoji: '🌑' },
+      { key: 'firstq', minAge:  7.38,  label: 'Eerste Kwartier', emoji: '🌓' },
+      { key: 'full',   minAge: 14.77,  label: 'Volle Maan',      emoji: '🌕' },
+      { key: 'lastq',  minAge: 22.15,  label: 'Laatste Kwartier',emoji: '🌗' },
+    ];
+
+    function moonPhaseInfo(dateStr) {
+      // dateStr = "YYYY-MM-DD"; evaluate at local noon to avoid TZ drift
+      const date = new Date(dateStr + 'T12:00:00Z');
+      const age  = moonAge(date);
+      let phase  = MOON_PHASES[0];
+      for (let i = MOON_PHASES.length - 1; i >= 0; i--) {
+        if (age >= MOON_PHASES[i].minAge) { phase = MOON_PHASES[i]; break; }
+      }
+      return { key: phase.key, label: phase.label, emoji: phase.emoji, age };
+    }
+
     /**
      * Build enriched day objects from the flat extremes array.
      * Thresholds are derived from the full year's worth of ranges (P25/P75).
@@ -375,6 +419,7 @@
             events: [],
             range_cm: null, quality: 'onbekend',
             hasDaytimeHW: false,
+            moonPhase: moonPhaseInfo(key),
           });
         }
         dayMap.get(key).events.push({ time: e.time, type: e.type, height_cm: e.height_cm });
@@ -447,10 +492,15 @@
       }
 
       let html = renderLegend(thresholds);
+      let prevMoonKey = null;
 
       for (const [, month] of monthMap) {
         html += `<div class="month-header">${month.label}</div>`;
         for (const day of month.days) {
+          // Show moon emoji only on first day of each new major phase
+          const showMoon = day.moonPhase.key !== prevMoonKey;
+          if (showMoon) prevMoonKey = day.moonPhase.key;
+
           const cls = ['day-row',
             day.isToday      ? 'today'      : '',
             day.isWeekend    ? 'weekend'    : '',
@@ -461,7 +511,9 @@
           html += `<div class="${cls}"${todayId}>`
                 + `<span class="day-label"><span class="dn">${day.dayName}</span>&nbsp;${day.dayNum}</span>`
                 + `<div class="day-events-row">${evChips(day.events)}</div>`
-                + `${rangePill(day)}</div>`;
+                + `${showMoon ? `<span class="moon-badge" title="${day.moonPhase.label}">${day.moonPhase.emoji}</span>` : ''}`
+                + `${rangePill(day)}`
+                + `</div>`;
         }
       }
 
