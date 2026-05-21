@@ -144,7 +144,7 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
   const dataStart = data[0].x.getTime();
   const dataEnd   = data[data.length - 1].x.getTime();
   const xMin      = Math.max(dataStart, nowMs - H);
-  const xMax      = Math.min(dataEnd,   nowMs + 36 * H);
+  const xMax      = Math.min(dataEnd,   nowMs + 11 * H);
 
   // ── Plugin: "Nu" vertical line ───────────────────────────────────────────
   const nowPlugin = {
