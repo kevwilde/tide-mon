@@ -1,0 +1,19 @@
+/* Stroming Monitor – custom styles */
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: linear-gradient(160deg, #0c2a3a 0%, #0a1f2e 60%, #071520 100%);
+  min-height: 100vh;
+}
+
+/* Chart canvas fills its container */
+#flowChart {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Sidebar scrollbar */
+aside::-webkit-scrollbar { width: 4px; }
+aside::-webkit-scrollbar-track { background: transparent; }
+aside::-webkit-scrollbar-thumb { background: rgba(56,189,248,0.2); border-radius: 2px; }

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="nl" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stroming – Oosterschelde</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ocean: {
+              50:'#f0f9ff', 100:'#e0f2fe', 200:'#bae6fd', 300:'#7dd3fc',
+              400:'#38bdf8', 500:'#0ea5e9', 600:'#0284c7', 700:'#0369a1',
+              800:'#075985', 900:'#0c4a6e', 950:'#082040'
+            },
+          }
+        }
+      }
+    }
+  </script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+
+<body class="h-full bg-ocean-950 text-white font-sans antialiased"
+      x-data="flowApp()"
+      x-init="init()">
+
+  <!-- ── Mobile slide-over location drawer ──────────────────────────── -->
+  <div x-show="sidebarOpen"
+       class="fixed inset-0 z-50 md:hidden"
+       x-transition:enter="transition-opacity ease-linear duration-200"
+       x-transition:enter-start="opacity-0"
+       x-transition:enter-end="opacity-100"
+       x-transition:leave="transition-opacity ease-linear duration-200"
+       x-transition:leave-start="opacity-100"
+       x-transition:leave-end="opacity-0"
+       @keydown.escape.window="sidebarOpen = false">
+
+    <!-- Backdrop -->
+    <div class="absolute inset-0 bg-ocean-950/80" @click="sidebarOpen = false"></div>
+
+    <!-- Drawer panel -->
+    <div class="absolute left-0 top-0 bottom-0 w-72 bg-ocean-900 border-r border-ocean-800
+                flex flex-col shadow-2xl"
+         x-transition:enter="transition ease-in-out duration-200 transform"
+         x-transition:enter-start="-translate-x-full"
+         x-transition:enter-end="translate-x-0"
+         x-transition:leave="transition ease-in-out duration-200 transform"
+         x-transition:leave-start="translate-x-0"
+         x-transition:leave-end="-translate-x-full">
+
+      <!-- Drawer header -->
+      <div class="flex items-center justify-between px-4 py-3 border-b border-ocean-800">
+        <span class="text-sm font-semibold text-ocean-200">Locaties</span>
+        <button @click="sidebarOpen = false"
+                class="text-ocean-400 hover:text-white p-1 rounded">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Search -->
+      <div class="p-3 border-b border-ocean-800">
+        <input type="text"
+               placeholder="Zoek locatie…"
+               x-model="search"
+               class="w-full bg-ocean-800 border border-ocean-700 rounded-lg px-3 py-2
+                      text-sm text-white placeholder-ocean-500
+                      focus:outline-none focus:ring-1 focus:ring-ocean-500" />
+      </div>
+
+      <!-- List -->
+      <ul class="flex-1 overflow-y-auto divide-y divide-ocean-800/50">
+        <template x-if="loadingLocations">
+          <li class="px-4 py-3 text-xs text-ocean-500 animate-pulse">Laden…</li>
+        </template>
+        <template x-for="loc in filteredLocations" :key="loc.id">
+          <li>
+            <button class="w-full text-left px-4 py-3 text-sm transition-colors"
+                    :class="selectedLocation === loc.id
+                              ? 'bg-ocean-700 text-white font-semibold'
+                              : 'text-ocean-300 hover:bg-ocean-800 hover:text-white'"
+                    @click="selectLocation(loc.id); sidebarOpen = false"
+                    x-text="loc.name">
+            </button>
+          </li>
+        </template>
+        <template x-if="!loadingLocations && filteredLocations.length === 0">
+          <li class="px-4 py-3 text-xs text-ocean-600">Geen resultaten.</li>
+        </template>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ── Header ──────────────────────────────────────────────────────── -->
+  <header class="bg-ocean-900 border-b border-ocean-800 px-4 py-3
+                 flex items-center gap-3 shadow flex-shrink-0">
+    <!-- Back to map -->
+    <a href="/"
+       class="text-ocean-400 hover:text-ocean-200 transition-colors flex-shrink-0"
+       title="Terug naar kaart">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 20l-5.447-4.724A1 1 0 013 14.382V5a2 2 0 012-2h14a2 2 0 012 2v9.382a1 1 0 01-.553.894L15 20"/>
+      </svg>
+    </a>
+
+    <!-- Mobile: location picker button -->
+    <button @click="sidebarOpen = true"
+            class="md:hidden flex items-center gap-2 text-sm text-ocean-300
+                   hover:text-white transition-colors min-w-0">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+      <span class="truncate" x-text="selectedName || 'Kies locatie'"></span>
+    </button>
+
+    <!-- Desktop: title -->
+    <div class="hidden md:block">
+      <h1 class="text-base font-bold tracking-wide">Stroming Oosterschelde</h1>
+      <p class="text-xs text-ocean-400">Scaldis-Oost model · m/s · getijdata RWS</p>
+    </div>
+
+    <div class="ml-auto text-right flex-shrink-0">
+      <p class="text-sm font-mono text-ocean-300" x-text="clockTime"></p>
+      <p class="text-xs text-ocean-500 hidden sm:block" x-text="clockDate"></p>
+    </div>
+  </header>
+
+  <!-- ── Layout ─────────────────────────────────────────────────────── -->
+  <div class="flex overflow-hidden" style="height: calc(100vh - 56px)">
+
+    <!-- ── Desktop sidebar ──────────────────────────────────────────── -->
+    <aside class="hidden md:flex w-64 flex-shrink-0 bg-ocean-900/50
+                  border-r border-ocean-800 flex-col">
+      <div class="p-3 border-b border-ocean-800">
+        <input type="text"
+               placeholder="Zoek locatie…"
+               x-model="search"
+               class="w-full bg-ocean-800 border border-ocean-700 rounded-lg px-3 py-1.5
+                      text-sm text-white placeholder-ocean-500
+                      focus:outline-none focus:ring-1 focus:ring-ocean-500" />
+      </div>
+      <ul class="flex-1 overflow-y-auto divide-y divide-ocean-800/50">
+        <template x-if="loadingLocations">
+          <li class="px-4 py-3 text-xs text-ocean-500 animate-pulse">Laden…</li>
+        </template>
+        <template x-for="loc in filteredLocations" :key="loc.id">
+          <li>
+            <button class="w-full text-left px-4 py-2.5 text-xs transition-colors"
+                    :class="selectedLocation === loc.id
+                              ? 'bg-ocean-700 text-white font-semibold'
+                              : 'text-ocean-300 hover:bg-ocean-800 hover:text-white'"
+                    @click="selectLocation(loc.id)"
+                    x-text="loc.name">
+            </button>
+          </li>
+        </template>
+        <template x-if="!loadingLocations && filteredLocations.length === 0">
+          <li class="px-4 py-3 text-xs text-ocean-600">Geen resultaten.</li>
+        </template>
+      </ul>
+    </aside>
+
+    <!-- ── Main content ─────────────────────────────────────────────── -->
+    <main class="flex-1 flex flex-col overflow-hidden min-w-0">
+
+      <!-- Location header bar (desktop) -->
+      <div class="hidden md:flex px-5 pt-3 pb-2 border-b border-ocean-800/60
+                  items-center gap-3 flex-shrink-0">
+        <h2 class="text-sm font-semibold text-ocean-200 truncate"
+            x-text="selectedName || 'Selecteer een locatie'"></h2>
+        <span x-show="selectedLocation"
+              class="text-xs text-ocean-500 font-mono flex-shrink-0"
+              x-text="selectedLocation"></span>
+        <span x-show="loadingChart || loadingTide"
+              class="ml-auto text-xs text-ocean-500 animate-pulse flex-shrink-0">Laden…</span>
+        <span x-show="error && !loadingChart"
+              class="ml-auto text-xs text-red-400 flex-shrink-0 truncate max-w-xs"
+              x-text="error"></span>
+      </div>
+
+      <!-- Mobile: location name bar -->
+      <div class="md:hidden px-4 pt-2 pb-1 flex items-center gap-2 flex-shrink-0">
+        <span class="text-xs text-ocean-500 font-mono truncate"
+              x-show="selectedLocation" x-text="selectedLocation"></span>
+        <span x-show="loadingChart || loadingTide"
+              class="ml-auto text-xs text-ocean-500 animate-pulse">Laden…</span>
+        <span x-show="error && !loadingChart"
+              class="ml-auto text-xs text-red-400 truncate" x-text="error"></span>
+      </div>
+
+      <!-- ── Now card ──────────────────────────────────────────────── -->
+      <div x-show="selectedLocation"
+           class="mx-3 mt-2 mb-1 flex-shrink-0 rounded-xl border p-4
+                  transition-colors duration-300"
+           :class="diveStatus ? statusColor : 'bg-ocean-900/60 border-ocean-800/50'">
+
+        <template x-if="loadingTide && !diveStatus">
+          <p class="text-xs text-ocean-500 animate-pulse">Laden…</p>
+        </template>
+
+        <template x-if="diveStatus || nowFlowStr">
+          <div class="flex flex-wrap items-start gap-4">
+
+            <!-- Left: speed + status -->
+            <div class="flex-1 min-w-0">
+              <!-- Badge row -->
+              <div class="flex items-center gap-2 mb-1">
+                <span class="w-2.5 h-2.5 rounded-full flex-shrink-0 ring-1 ring-white/20"
+                      :class="statusDot"></span>
+                <span class="text-xs font-bold uppercase tracking-widest"
+                      :class="statusTextColor"
+                      x-text="statusLabel"></span>
+              </div>
+
+              <!-- Big flow speed -->
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-4xl font-bold tabular-nums leading-none text-white"
+                      x-text="nowFlowStr ?? '—'"></span>
+                <span class="text-sm text-ocean-400">m/s</span>
+              </div>
+
+              <!-- Detail label -->
+              <p class="mt-1 text-xs text-ocean-300 leading-snug"
+                 x-text="diveStatus?.label"></p>
+            </div>
+
+            <!-- Right: window timing -->
+            <div class="flex-shrink-0 text-right">
+              <!-- Active window -->
+              <template x-if="diveStatus?.in_window && diveStatus?.active_window">
+                <div>
+                  <p class="text-xs text-ocean-400 mb-0.5">Venster actief</p>
+                  <p class="text-sm font-mono text-green-300">
+                    <span x-text="fmtTime(diveStatus.active_window.window_start)"></span>
+                    –
+                    <span x-text="fmtTime(diveStatus.active_window.window_end)"></span>
+                  </p>
+                </div>
+              </template>
+
+              <!-- Next window -->
+              <template x-if="!diveStatus?.in_window && diveStatus?.next_window">
+                <div>
+                  <p class="text-xs text-ocean-400 mb-0.5">Volgend venster</p>
+                  <p class="text-sm font-mono text-ocean-200">
+                    <span x-text="fmtTime(diveStatus.next_window.window_start)"></span>
+                    –
+                    <span x-text="fmtTime(diveStatus.next_window.window_end)"></span>
+                  </p>
+                  <p class="text-xs text-ocean-500 mt-0.5"
+                     x-text="diveStatus.next_window.duration_min + ' min'"></p>
+                </div>
+              </template>
+            </div>
+
+          </div>
+        </template>
+      </div>
+
+      <!-- ── Flow chart ─────────────────────────────────────────────── -->
+      <div class="flex-shrink-0 h-48 sm:h-56 px-3 pt-1 pb-1">
+        <div x-show="!selectedLocation"
+             class="h-full flex items-center justify-center">
+          <p class="text-ocean-600 text-sm text-center px-4">
+            Kies een locatie in de lijst.
+          </p>
+        </div>
+        <div x-show="selectedLocation" class="h-full relative">
+          <canvas id="flowChart"></canvas>
+          <div x-show="loadingChart"
+               class="absolute inset-0 flex items-center justify-center
+                      bg-ocean-950/60 rounded-xl">
+            <p class="text-sm text-ocean-300 animate-pulse">Grafiek laden…</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Chart legend strip ────────────────────────────────────── -->
+      <div x-show="selectedLocation"
+           class="flex-shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1
+                  px-4 py-1 text-xs text-ocean-500">
+        <span class="flex items-center gap-1">
+          <span class="inline-block w-3 h-0.5 bg-sky-400"></span> Stroomsnelheid
+        </span>
+        <span class="flex items-center gap-1">
+          <span class="inline-block w-3 h-0.5 bg-green-400 opacity-60"></span> Duikvenster
+        </span>
+        <span class="flex items-center gap-1">
+          <span class="inline-block w-3 h-0.5 bg-red-500 opacity-60"></span> 0.20 m/s
+        </span>
+        <span class="flex items-center gap-1">
+          <span class="inline-block w-2 h-2 rounded-full bg-blue-400 opacity-75"></span> HW
+        </span>
+        <span class="flex items-center gap-1">
+          <span class="inline-block w-2 h-2 rounded-full bg-amber-400 opacity-75"></span> LW
+        </span>
+      </div>
+
+      <!-- ── Upcoming events (HW/LW + dive windows) ──────────────── -->
+      <div x-show="selectedLocation"
+           class="flex-1 overflow-y-auto px-3 py-2 min-h-0">
+
+        <div x-show="!tideInfo && !loadingTide"
+             class="text-xs text-ocean-600 py-3">Getijdata niet beschikbaar.</div>
+
+        <template x-if="tideInfo && upcomingEvents.length === 0">
+          <p class="text-xs text-ocean-600 py-3">Geen komende getijgebeurtenissen.</p>
+        </template>
+
+        <!-- Section header -->
+        <div x-show="upcomingEvents.length"
+             class="flex items-center gap-2 mb-2">
+          <h3 class="text-xs font-semibold text-ocean-400 uppercase tracking-wide">
+            Aankomende getijen &amp; duikvensters
+          </h3>
+          <span class="text-xs text-ocean-600 font-normal"
+                x-show="tideInfo?.tide_station"
+                x-text="'· ' + (tideInfo?.tide_station || '')"></span>
+        </div>
+
+        <template x-for="e in upcomingEvents" :key="e.time">
+          <div class="py-2.5 border-b border-ocean-800/40 last:border-0">
+
+            <!-- Extreme row: type badge · datetime · height -->
+            <div class="flex items-center gap-2">
+              <span class="w-7 text-center text-xs font-bold flex-shrink-0 leading-5
+                           rounded"
+                    :class="e.type === 'hoogwater'
+                              ? 'text-blue-300 bg-blue-900/40'
+                              : 'text-amber-300 bg-amber-900/40'"
+                    x-text="e.type === 'hoogwater' ? 'HW' : 'LW'"></span>
+              <span class="text-xs font-mono text-ocean-200 flex-1 truncate"
+                    x-text="fmtDateTime(e.time)"></span>
+              <span class="text-xs text-ocean-500 flex-shrink-0 tabular-nums"
+                    x-text="fmtHeight(e.height_cm)"></span>
+            </div>
+
+            <!-- Window row (indent to align with datetime) -->
+            <template x-if="e.window_start">
+              <div class="flex items-center gap-2 mt-1.5 pl-9">
+                <span class="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                      :class="e.basis === 'flow_data' ? 'bg-green-400' : 'bg-ocean-600'"></span>
+                <span class="text-xs font-mono flex-1"
+                      :class="e.basis === 'flow_data' ? 'text-green-300' : 'text-ocean-400'">
+                  <span x-text="fmtBasis(e.basis) + fmtTime(e.window_start)"></span>
+                  <span class="text-ocean-600 mx-0.5">–</span>
+                  <span x-text="fmtBasis(e.basis) + fmtTime(e.window_end)"></span>
+                </span>
+                <span class="text-xs text-ocean-500 flex-shrink-0 tabular-nums"
+                      x-text="e.duration_min + ' min'"></span>
+                <span x-show="e.basis === 'estimated'"
+                      class="text-xs text-ocean-700 flex-shrink-0 italic">~geschat</span>
+              </div>
+            </template>
+
+            <template x-if="!e.window_start">
+              <p class="mt-1 pl-9 text-xs text-ocean-700">geen vensterdata</p>
+            </template>
+
+          </div>
+        </template>
+
+      </div>
+
+      <!-- Footer -->
+      <footer class="flex-shrink-0 px-4 py-2 text-xs text-ocean-700
+                     border-t border-ocean-800/40">
+        Bron: RWsOS Scaldis-Oost · RWS getijdata ·
+        <span x-show="seriesEnd" x-text="'Prognose t/m ' + seriesEnd"></span>
+      </footer>
+
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
