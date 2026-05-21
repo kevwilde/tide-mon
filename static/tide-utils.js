@@ -51,7 +51,66 @@ function detectExtremes(series) {
     merged.push(e);
   }
 
-  return merged;
+  // Post-process: enforce strict HW/LW alternation.
+  // The sign-change detector can miss flat LW troughs (M4/M6 distortion);
+  // _enforceAlternation recovers the missing extreme from the raw series.
+  return _enforceAlternation(merged, series);
+}
+
+/**
+ * Enforce strict HW/LW alternation
+ * When two consecutive same-type events appear (e.g. HW, HW), the raw
+ * series between them is searched for the most extreme point of the
+ * missing type and inserted.
+ *
+ * This catches LWs/HWs that the smoothed sign-change detector missed
+ * (flat troughs/peaks due to M4/M6 harmonic distortion at STAV).
+ *
+ * @param {Array<{time, type, height_cm}>} extremes  output of detectExtremes merge step
+ * @param {Array<{time, height_cm}>}       series    original raw series
+ * @returns {Array<{time, type, height_cm}>}
+ */
+function _enforceAlternation(extremes, series) {
+  if (extremes.length < 2) return extremes;
+
+  const out = [extremes[0]];
+  for (let i = 1; i < extremes.length; i++) {
+    const prev = out[out.length - 1];
+    const curr = extremes[i];
+
+    if (curr.type !== prev.type) {
+      // Types already alternate — keep as-is
+      out.push(curr);
+      continue;
+    }
+
+    // Same type twice in a row — find missing intermediate extreme in raw series
+    const t0 = new Date(prev.time).getTime();
+    const t1 = new Date(curr.time).getTime();
+    const between = series.filter(s => {
+      const t = new Date(s.time).getTime();
+      return t > t0 && t < t1;
+    });
+
+    if (between.length === 0) {
+      // No raw data between them — just keep current, skip insertion
+      out.push(curr);
+      continue;
+    }
+
+    if (curr.type === 'hoogwater') {
+      // Two HW → need a LW in between → find minimum
+      const min = between.reduce((a, b) => b.height_cm < a.height_cm ? b : a);
+      out.push({ time: min.time, type: 'laagwater', height_cm: min.height_cm });
+    } else {
+      // Two LW → need a HW in between → find maximum
+      const max = between.reduce((a, b) => b.height_cm > a.height_cm ? b : a);
+      out.push({ time: max.time, type: 'hoogwater', height_cm: max.height_cm });
+    }
+    out.push(curr);
+  }
+
+  return out;
 }
 
 // ─── Dive window calculator (sinusoidal current model) ───────────────────────
