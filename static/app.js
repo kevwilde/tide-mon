@@ -17,11 +17,99 @@ function fmtDateTime(isoStr) {
   });
 }
 
-function fmtDayTime(isoStr) {
-  return new Date(isoStr).toLocaleString('nl-NL', {
-    weekday: 'short', day: 'numeric', month: 'short',
-    hour: '2-digit', minute: '2-digit', timeZone: NL_TZ,
-  });
+// ─── Tide info builder (pure computation — no fetch) ────────────────────────
+
+/**
+ * Build the tideInfo object consumed by the template, given a flow series and
+ * pre-fetched astronomical extremes.
+ *
+ * Mirrors the logic of main.py /api/tide/info.
+ *
+ * @param {string} locationId
+ * @param {Array<{time: string, value: number|null}>} flowSeries
+ * @param {Array<{time: string, type: string, height_cm: number, source: string}>} extremes
+ * @returns {object}  tideInfo
+ */
+function _buildTideInfoFromData(locationId, flowSeries, extremes) {
+  const now = new Date();
+
+  // ── 1. Dive windows from actual flow rate data ──────────────────────────
+  const diveWindows = findDiveWindowsFromFlow(flowSeries);
+  associateDiveWindows(diveWindows, extremes);
+
+  // ── 2. Current dive-safety status ──────────────────────────────────────
+  const status = getDiveStatus(diveWindows, extremes);
+
+  // ── 3. Current flow speed (most recent value at or just before now) ─────
+  let currentFlowMs = null;
+  const cutoffMs = now.getTime() + 600_000;  // allow 10 min ahead
+  for (let i = flowSeries.length - 1; i >= 0; i--) {
+    const pt = flowSeries[i];
+    if (pt.value != null && new Date(pt.time).getTime() <= cutoffMs) {
+      currentFlowMs = pt.value;
+      break;
+    }
+  }
+
+  // ── 4. Peak flow speed (for sinusoidal estimates) ───────────────────────
+  const flowValues = flowSeries.filter(p => p.value != null).map(p => p.value);
+  const vmaxMs = flowValues.length ? Math.max(...flowValues) : 0.60;
+
+  // ── 5. Flow-window map: extreme_time → window ────────────────────────────
+  //       Flow-data windows take priority; gaps filled with sinusoidal estimates.
+  const flowWindowMap = {};
+  for (const w of diveWindows) {
+    if (w.associated_extreme_time) flowWindowMap[w.associated_extreme_time] = w;
+  }
+
+  const estimated = calculateDivingWindows(extremes, vmaxMs);
+  for (let i = 0; i < extremes.length; i++) {
+    const e  = extremes[i];
+    const ew = estimated[i];
+    if (!flowWindowMap[e.time]) {
+      flowWindowMap[e.time] = {
+        window_start:            ew.window_start,
+        window_end:              ew.window_end,
+        duration_min:            Math.round(
+          (new Date(ew.window_end) - new Date(ew.window_start)) / 60_000
+        ),
+        threshold_ms:            0.20,
+        basis:                   'estimated',
+        associated_extreme_time: e.time,
+        associated_extreme_type: e.type,
+        associated_height_cm:    e.height_cm ?? null,
+      };
+    }
+  }
+
+  // ── 6. Unified upcoming events (extremes ≥ now − 2 h, each with window) ─
+  const cutoff = new Date(now.getTime() - 2 * 3_600_000);
+  const upcoming = [];
+  for (const e of extremes) {
+    if (new Date(e.time) < cutoff) continue;
+    const w = flowWindowMap[e.time] ?? null;
+    upcoming.push({
+      time:         e.time,
+      type:         e.type,
+      height_cm:    e.height_cm ?? null,
+      source:       e.source ?? 'astronomisch',
+      window_start: w?.window_start ?? null,
+      window_end:   w?.window_end   ?? null,
+      duration_min: w?.duration_min ?? null,
+      basis:        w?.basis        ?? null,
+    });
+  }
+
+  return {
+    location:        locationId,
+    tide_station:    RWS.TIDE_STATION,
+    extremes,
+    dive_windows:    diveWindows,
+    status,
+    current_flow_ms: currentFlowMs,
+    vmax_ms:         vmaxMs,
+    upcoming,
+  };
 }
 
 // ─── Chart singleton ────────────────────────────────────────────────────────
@@ -32,7 +120,7 @@ let _flowChart = null;
  * Build (or rebuild) the flow-speed chart.
  *
  * @param {Array}  series    - [{time, value}] flow speed data
- * @param {Object} tideInfo  - optional /api/tide/info response
+ * @param {Object} tideInfo  - optional tideInfo object
  */
 function buildOrUpdateFlowChart(series, tideInfo = null) {
   const canvas = document.getElementById('flowChart');
@@ -51,12 +139,12 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
   const diveWindows = tideInfo?.dive_windows || [];
 
   // ── Initial x-axis window: 1 h back → 36 h ahead ────────────────────────
-  const H          = 3_600_000;
-  const nowMs      = Date.now();
-  const dataStart  = data[0].x.getTime();
-  const dataEnd    = data[data.length - 1].x.getTime();
-  const xMin       = Math.max(dataStart, nowMs - H);
-  const xMax       = Math.min(dataEnd,   nowMs + 36 * H);
+  const H         = 3_600_000;
+  const nowMs     = Date.now();
+  const dataStart = data[0].x.getTime();
+  const dataEnd   = data[data.length - 1].x.getTime();
+  const xMin      = Math.max(dataStart, nowMs - H);
+  const xMax      = Math.min(dataEnd,   nowMs + 36 * H);
 
   // ── Plugin: "Nu" vertical line ───────────────────────────────────────────
   const nowPlugin = {
@@ -113,10 +201,9 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
         const x = scales.x.getPixelForValue(new Date(e.time));
         if (x < chartArea.left || x > chartArea.right) continue;
         const isHW = e.type === 'hoogwater';
-        // Vertical dashed line
         ctx.strokeStyle = isHW
-          ? 'rgba(96,165,250,0.55)'   // blue-400 for HW
-          : 'rgba(251,191,36,0.55)';  // amber-400 for LW
+          ? 'rgba(96,165,250,0.55)'
+          : 'rgba(251,191,36,0.55)';
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 4]);
         ctx.beginPath();
@@ -124,7 +211,6 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
         ctx.lineTo(x, chartArea.bottom);
         ctx.stroke();
         ctx.setLineDash([]);
-        // Label
         ctx.fillStyle = isHW ? 'rgba(96,165,250,0.9)' : 'rgba(251,191,36,0.9)';
         ctx.font = 'bold 9px monospace';
         ctx.textAlign = 'center';
@@ -191,21 +277,14 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
           },
         },
         zoom: {
-          pan: {
-            enabled: true,
-            mode: 'x',
-          },
+          pan:  { enabled: true, mode: 'x' },
           zoom: {
             wheel: { enabled: true },
             pinch: { enabled: true },
             mode: 'x',
           },
           limits: {
-            x: {
-              min: dataStart,
-              max: dataEnd,
-              minRange: 2 * H,   // can't zoom tighter than 2 h
-            },
+            x: { min: dataStart, max: dataEnd, minRange: 2 * H },
           },
         },
       },
@@ -214,14 +293,8 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
           type: 'time',
           min: xMin,
           max: xMax,
-          time: {
-            displayFormats: { hour: 'HH:mm', day: 'dd MMM' },
-          },
-          ticks: {
-            color: 'rgb(100,116,139)',
-            maxTicksLimit: 10,
-            font: { size: 10 },
-          },
+          time: { displayFormats: { hour: 'HH:mm', day: 'dd MMM' } },
+          ticks: { color: 'rgb(100,116,139)', maxTicksLimit: 10, font: { size: 10 } },
           grid: { color: 'rgba(30,58,138,0.25)' },
         },
         y: {
@@ -234,10 +307,8 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
           },
           grid: { color: 'rgba(30,58,138,0.25)' },
           title: {
-            display: true,
-            text: 'm/s',
-            color: 'rgb(100,116,139)',
-            font: { size: 10 },
+            display: true, text: 'm/s',
+            color: 'rgb(100,116,139)', font: { size: 10 },
           },
         },
       },
@@ -245,10 +316,7 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
     plugins: [diveWindowPlugin, nowPlugin, hwlwPlugin, thresholdPlugin],
   };
 
-  if (_flowChart) {
-    _flowChart.destroy();
-    _flowChart = null;
-  }
+  if (_flowChart) { _flowChart.destroy(); _flowChart = null; }
   _flowChart = new Chart(canvas, config);
 }
 
@@ -278,8 +346,7 @@ function flowApp() {
       const q = this.search.trim().toLowerCase();
       if (!q) return this.locations;
       return this.locations.filter(l =>
-        l.name.toLowerCase().includes(q) ||
-        l.id.toLowerCase().includes(q)
+        l.name.toLowerCase().includes(q) || l.id.toLowerCase().includes(q)
       );
     },
 
@@ -299,7 +366,6 @@ function flowApp() {
       return this.tideInfo?.status || null;
     },
 
-    /** Short Dutch badge label for the Now card */
     get statusLabel() {
       const s = this.diveStatus?.status;
       if (s === 'safe')    return 'Veilig';
@@ -328,23 +394,19 @@ function flowApp() {
       return                      'text-red-400';
     },
 
-    /** Current flow speed as formatted string (e.g. "0.15") */
     get nowFlowStr() {
       const f = this.tideInfo?.current_flow_ms;
       if (f === null || f === undefined) return null;
       return f.toFixed(2);
     },
 
-    /** Unified upcoming events (HW/LW + dive window per item) */
     get upcomingEvents() {
       if (!this.tideInfo?.upcoming) return [];
       const now = Date.now();
       return this.tideInfo.upcoming
         .filter(e => {
-          // If we have a window, only show it while the window hasn't ended yet.
           if (e.window_end) return new Date(e.window_end).getTime() > now;
-          // No window data: show extremes that haven't passed more than 1 h ago.
-          return new Date(e.time).getTime() > now - 3600_000;
+          return new Date(e.time).getTime() > now - 3_600_000;
         })
         .slice(0, 12);
     },
@@ -359,14 +421,12 @@ function flowApp() {
         : 'text-amber-400 font-bold';
     },
 
-    /** Height in cm → pretty string */
     fmtHeight(cm) {
       if (cm === null || cm === undefined) return '—';
       const sign = cm >= 0 ? '+' : '';
       return `${sign}${Math.round(cm)} cm`;
     },
 
-    /** Prefix for estimated window times */
     fmtBasis(basis) {
       return basis === 'estimated' ? '~' : '';
     },
@@ -375,7 +435,6 @@ function flowApp() {
     async init() {
       this.startClock();
       await this.loadLocations();
-      // Auto-select location from ?location= URL param (used by map → dashboard links)
       const params = new URLSearchParams(window.location.search);
       const locId = params.get('location');
       if (locId) await this.selectLocation(locId);
@@ -396,12 +455,11 @@ function flowApp() {
     },
 
     // ── data fetching ────────────────────────────────────────────────
+
     async loadLocations() {
       this.loadingLocations = true;
       try {
-        const resp = await fetch('/api/flow/locations');
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        this.locations = await resp.json();
+        this.locations = await RWS.fetchLocations();
       } catch (e) {
         this.error = `Locaties laden mislukt: ${e.message}`;
       } finally {
@@ -411,47 +469,45 @@ function flowApp() {
 
     async selectLocation(id) {
       this.selectedLocation = id;
-      this.error = null;
+      this.error  = null;
       this.loadingChart = true;
-      this.loadingTide = true;
-      this.series = [];
+      this.loadingTide  = true;
+      this.series   = [];
       this.tideInfo = null;
 
-      // Fetch flow data and tide info in parallel
-      const [flowResult, tideResult] = await Promise.allSettled([
-        fetch(`/api/flow/timeseries?location=${encodeURIComponent(id)}`),
-        fetch(`/api/tide/info?location=${encodeURIComponent(id)}`),
+      const now      = new Date();
+      const flowStart = new Date(now.getTime() - 30 * 60_000);      // 30 min ago
+      const flowEnd   = new Date(now.getTime() + 7 * 86_400_000);   // 7 days ahead
+      const extStart  = new Date(now.getTime() - 6 * 3_600_000);    // 6 h ago
+      const extEnd    = new Date(now.getTime() + 5 * 86_400_000);   // 5 days ahead
+
+      // Fetch flow series and tide extremes in parallel
+      const [flowResult, extremesResult] = await Promise.allSettled([
+        RWS.fetchFlowSeries(id, flowStart, flowEnd),
+        RWS.fetchTideExtremes(RWS.TIDE_STATION, extStart, extEnd),
       ]);
 
       // Handle flow data
-      try {
-        if (flowResult.status === 'fulfilled' && flowResult.value.ok) {
-          const data = await flowResult.value.json();
-          this.series = data.series || [];
-        } else {
-          const msg = flowResult.status === 'rejected'
-            ? flowResult.reason?.message
-            : `HTTP ${flowResult.value.status}`;
-          this.error = `Stroomdata laden mislukt: ${msg}`;
-        }
-      } catch (e) {
-        this.error = `Stroomdata laden mislukt: ${e.message}`;
-      } finally {
-        this.loadingChart = false;
+      if (flowResult.status === 'fulfilled') {
+        this.series = flowResult.value;
+      } else {
+        this.error = `Stroomdata laden mislukt: ${flowResult.reason?.message}`;
       }
+      this.loadingChart = false;
 
-      // Handle tide info (non-fatal if missing)
+      // Build tideInfo locally (non-fatal if extremes failed)
       try {
-        if (tideResult.status === 'fulfilled' && tideResult.value.ok) {
-          this.tideInfo = await tideResult.value.json();
-        }
-      } catch (_) {
-        // tideInfo stays null; chart still works
+        const extremes = extremesResult.status === 'fulfilled'
+          ? extremesResult.value
+          : [];
+        this.tideInfo = _buildTideInfoFromData(id, this.series, extremes);
+      } catch (e) {
+        console.warn('Tide info build failed:', e);
       } finally {
         this.loadingTide = false;
       }
 
-      // Build chart with both datasets
+      // Render chart
       this.$nextTick(() => {
         buildOrUpdateFlowChart(this.series, this.tideInfo);
       });

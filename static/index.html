@@ -272,6 +272,8 @@
 
   </div>
 
+  <script src="tide-utils.js"></script>
+  <script src="rws.js"></script>
   <script>
     // ── Alpine component ───────────────────────────────────────────────
     function homeApp() {
@@ -290,10 +292,11 @@
           this.tableLoading = true;
           this.tableError   = null;
           try {
-            const resp = await fetch('/api/tide/extremes?station=stavenisse&days=365');
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const data = await resp.json();
-            renderTable(data.extremes);
+            const now    = new Date();
+            const start  = new Date(now.getTime() - 3_600_000);
+            const end    = new Date(now.getTime() + 365 * 86_400_000);
+            const extremes = await RWS.fetchTideExtremes(RWS.TIDE_STATION, start, end);
+            renderTable(extremes);
             this.tableLoaded = true;
           } catch (e) {
             this.tableError = `Laden mislukt: ${e.message}`;
@@ -559,9 +562,7 @@
     async function loadMarkers() {
       let locations;
       try {
-        const resp = await fetch('/api/flow/locations');
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        locations = await resp.json();
+        locations = await RWS.fetchLocations();
       } catch (e) {
         document.getElementById('loading-text').textContent =
           'Laden mislukt – ververs de pagina.';
@@ -577,7 +578,7 @@
           <div class="popup-name">${escHtml(loc.name)}</div>
           <div class="popup-id">${escHtml(loc.id)}</div>
           <a class="popup-btn"
-             href="/dashboard?location=${encodeURIComponent(loc.id)}">
+             href="dashboard.html?location=${encodeURIComponent(loc.id)}">
             Bekijk stroming →
           </a>`;
         marker.bindPopup(html, { maxWidth: 240, minWidth: 180 });
