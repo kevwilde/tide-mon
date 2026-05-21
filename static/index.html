@@ -105,27 +105,25 @@
     .table-inner-header {
       position: sticky; top: 0; z-index: 10;
       background: #0c4a6e; border-bottom: 1px solid #075985;
-    }
-    .table-header-top {
-      padding: 10px 16px 6px;
+      padding: 10px 16px;
       display: flex; align-items: baseline; gap: 8px;
     }
-    .table-header-top h2 { font-size: 13px; font-weight: 700; color: #e0f2fe; }
-    .table-header-top span { font-size: 11px; color: #38bdf8; }
+    .table-inner-header h2 { font-size: 13px; font-weight: 700; color: #e0f2fe; }
+    .table-inner-header span { font-size: 11px; color: #38bdf8; }
 
-    /* 3-tab row */
-    .table-tabs { display: flex; border-top: 1px solid rgba(7,89,133,0.5); }
-    .tab-btn {
-      flex: 1; padding: 8px 4px;
-      font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
-      background: transparent; border: none; cursor: pointer;
-      color: #7dd3fc; border-bottom: 2px solid transparent;
-      transition: color 0.15s, border-color 0.15s;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    /* Legend row (rendered once below sticky header) */
+    .table-legend {
+      display: flex; gap: 12px; align-items: center;
+      padding: 7px 16px;
+      font-size: 10px; color: #7dd3fc;
+      background: rgba(7,89,133,0.1);
+      border-bottom: 1px solid rgba(7,89,133,0.25);
     }
-    .tab-btn:hover  { color: #bae6fd; }
-    .tab-btn.active { color: #38bdf8; border-bottom-color: #38bdf8;
-                      background: rgba(56,189,248,0.05); }
+    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .legend-dot  { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .legend-dot.q-dood      { background: #4ade80; }
+    .legend-dot.q-gemiddeld { background: #fbbf24; }
+    .legend-dot.q-spring    { background: #f87171; }
 
     /* ── Shared table states ──────────────────────────────────────── */
     .table-state {
@@ -142,34 +140,34 @@
       letter-spacing: 0.07em; color: #38bdf8;
       background: rgba(7,89,133,0.12);
       border-top: 1px solid rgba(7,89,133,0.35);
-      border-bottom: 1px solid rgba(7,89,133,0.25);
+      border-bottom: 1px solid rgba(7,89,133,0.2);
       margin-top: 2px;
     }
 
-    /* ── Day row (Views A & C) ────────────────────────────────────── */
+    /* ── Day row ──────────────────────────────────────────────────── */
     .day-row {
       display: flex; align-items: center; gap: 6px;
       padding: 8px 12px 8px 14px;
       border-bottom: 1px solid rgba(7,89,133,0.18);
       border-left: 3px solid transparent;
     }
-    .day-row.today       { background: rgba(7,89,133,0.22); border-left-color: #38bdf8; }
+    .day-row.today   { background: rgba(7,89,133,0.22); border-left-color: #38bdf8; }
     .day-row.weekend:not(.today) { background: rgba(7,89,133,0.07); }
     .day-row.daytime-hw:not(.today) { border-left-color: rgba(56,189,248,0.35); }
 
+    /* Day label */
     .day-label {
       flex-shrink: 0; width: 46px;
       font-size: 12px; color: #94a3b8; line-height: 1;
     }
     .day-label .dn { font-weight: 700; color: #c7d9ea; }
-    .day-row.today .day-label .dn   { color: #38bdf8; }
+    .day-row.today   .day-label .dn { color: #38bdf8; }
     .day-row.weekend .day-label .dn { color: #bae6fd; }
 
+    /* Events */
     .day-events-row {
       flex: 1; display: flex; flex-wrap: wrap; gap: 3px; min-width: 0;
     }
-
-    /* Event chip */
     .ev-chip {
       font-family: monospace; font-size: 11px;
       padding: 2px 5px; border-radius: 3px;
@@ -177,10 +175,11 @@
     }
     .ev-chip.hw { color: #93c5fd; background: rgba(37,99,235,0.14); }
     .ev-chip.lw { color: #fcd34d; background: rgba(180,83,9,0.14); }
+    /* Daytime HW gets a subtle outline */
     .ev-chip.daytime { outline: 1px solid rgba(56,189,248,0.55); }
 
-    /* Quality / range pill */
-    .quality-pill {
+    /* Range pill */
+    .range-pill {
       flex-shrink: 0;
       font-size: 10px; font-weight: 700; font-family: monospace;
       padding: 2px 7px; border-radius: 10px; white-space: nowrap;
@@ -189,35 +188,6 @@
     .q-gemiddeld { color: #fbbf24; background: rgba(251,191,36,0.14); }
     .q-spring    { color: #f87171; background: rgba(248,113,113,0.14); }
     .q-onbekend  { color: #7dd3fc; background: rgba(125,211,252,0.08); }
-
-    /* ── View B – Duikkansen ──────────────────────────────────────── */
-    .view-b-intro {
-      padding: 9px 16px;
-      font-size: 11px; color: #38bdf8;
-      background: rgba(7,89,133,0.1);
-      border-bottom: 1px solid rgba(7,89,133,0.3);
-    }
-
-    .opp-row {
-      display: flex; align-items: center; gap: 10px;
-      padding: 11px 12px 11px 14px;
-      border-bottom: 1px solid rgba(7,89,133,0.22);
-      border-left: 3px solid transparent;
-    }
-    .opp-row.neap  { border-left-color: #4ade80; }
-    .opp-row.today { background: rgba(7,89,133,0.22); border-left-color: #38bdf8; }
-
-    .opp-date { flex-shrink: 0; width: 46px; }
-    .opp-dayname { display: block; font-size: 11px; font-weight: 700; color: #38bdf8; }
-    .opp-datenum { font-size: 11px; color: #7dd3fc; }
-
-    .opp-hw { flex: 1; min-width: 0; }
-    .hw-time   { font-family: monospace; font-size: 16px; font-weight: 500; color: #e0f2fe; }
-    .hw-height { font-family: monospace; font-size: 11px; color: #7dd3fc; margin-left: 6px; }
-
-    .opp-meta { flex-shrink: 0; text-align: right; }
-    .opp-range { display: block; font-size: 10px; color: #7dd3fc;
-                 font-family: monospace; margin-top: 3px; }
   </style>
 </head>
 
@@ -226,7 +196,6 @@
   <!-- ── Header ──────────────────────────────────────────────────────── -->
   <div id="header">
     <div class="view-toggle">
-      <!-- Map view -->
       <button class="view-btn" :class="view === 'map' && 'active'"
               @click="view = 'map'" title="Kaartweergave">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -236,7 +205,6 @@
           <line x1="16" y1="6" x2="16" y2="22"/>
         </svg>
       </button>
-      <!-- Table view -->
       <button class="view-btn" :class="view === 'table' && 'active'"
               @click="switchToTable()" title="Getijdentabel">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -277,23 +245,13 @@
        x-transition:leave-start="opacity-100"
        x-transition:leave-end="opacity-0">
 
-    <!-- Sticky header with 3 tabs -->
+    <!-- Sticky header -->
     <div class="table-inner-header">
-      <div class="table-header-top">
-        <h2>HW / LW · Stavenisse</h2>
-        <span>NAP · astronomisch · 1 jaar</span>
-      </div>
-      <div class="table-tabs">
-        <button class="tab-btn" :class="tableView === 'A' && 'active'"
-                @click="setTableView('A')">Weekend-rooster</button>
-        <button class="tab-btn" :class="tableView === 'B' && 'active'"
-                @click="setTableView('B')">Duikkansen</button>
-        <button class="tab-btn" :class="tableView === 'C' && 'active'"
-                @click="setTableView('C')">Volledig</button>
-      </div>
+      <h2>HW / LW · Stavenisse</h2>
+      <span>NAP · astronomisch · 1 jaar</span>
     </div>
 
-    <!-- Loading spinner -->
+    <!-- Loading -->
     <div class="table-state table-pulse" x-show="tableLoading">
       Getijdata laden…
     </div>
@@ -302,12 +260,8 @@
     <div class="table-state error" x-show="tableError && !tableLoading"
          x-text="tableError"></div>
 
-    <!-- View containers – populated via innerHTML by JS, toggled by x-show -->
-    <div x-show="tableLoaded && !tableLoading">
-      <div id="view-a-content" x-show="tableView === 'A'"></div>
-      <div id="view-b-content" x-show="tableView === 'B'"></div>
-      <div id="view-c-content" x-show="tableView === 'C'"></div>
-    </div>
+    <!-- Content (populated via innerHTML) -->
+    <div id="table-content" x-show="tableLoaded && !tableLoading"></div>
 
   </div>
 
@@ -316,52 +270,45 @@
     function homeApp() {
       return {
         view: 'map',
-        tableView: 'A',
         tableLoading: false,
-        tableLoaded: false,
-        tableError: null,
+        tableLoaded:  false,
+        tableError:   null,
 
         async switchToTable() {
           this.view = 'table';
           if (this.tableLoaded || this.tableLoading) {
-            setTimeout(() => scrollToToday(this.tableView), 60);
+            setTimeout(scrollToToday, 60);
             return;
           }
           this.tableLoading = true;
-          this.tableError = null;
+          this.tableError   = null;
           try {
             const resp = await fetch('/api/tide/extremes?station=stavenisse&days=365');
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const data = await resp.json();
-            renderTableViews(data.extremes);
+            renderTable(data.extremes);
             this.tableLoaded = true;
           } catch (e) {
             this.tableError = `Laden mislukt: ${e.message}`;
           } finally {
             this.tableLoading = false;
           }
-          setTimeout(() => scrollToToday(this.tableView), 80);
-        },
-
-        setTableView(v) {
-          this.tableView = v;
-          setTimeout(() => scrollToToday(v), 30);
+          setTimeout(scrollToToday, 80);
         },
       };
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // Table data processing
+    // Data processing
     // ══════════════════════════════════════════════════════════════════
 
     const TZ = 'Europe/Amsterdam';
 
-    /** YYYY-MM-DD key for a JS Date in Amsterdam timezone */
+    /** Returns YYYY-MM-DD for a JS Date in Amsterdam timezone. */
     function localDateKey(date) {
-      // nl-NL gives "DD-MM-YYYY"
       const s = date.toLocaleDateString('nl-NL', {
         day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ,
-      });
+      }); // "DD-MM-YYYY"
       const [d, m, y] = s.split('-');
       return `${y}-${m}-${d}`;
     }
@@ -372,210 +319,162 @@
       });
     }
 
-    function fmtHeightM(cm) {
-      if (cm == null) return '—';
-      const m = cm / 100;
-      return `${m >= 0 ? '+' : ''}${m.toFixed(2)}m`;
+    function fmtRangeM(cm) {
+      return `${(cm / 100).toFixed(2)}m`;
     }
 
-    /** Hour (0-23) of an ISO timestamp in Amsterdam timezone */
+    /** Hour (0–23) of an ISO timestamp in Amsterdam timezone. */
     function hourInTZ(isoStr) {
       return parseInt(fmtTime(isoStr).split(':')[0]);
     }
 
-    function classifyQuality(range_cm) {
+    /**
+     * Compute data-driven quality thresholds using the P25 and P75
+     * of all daily tidal ranges in the dataset.
+     * Returns { low, high } in cm.
+     */
+    function computeThresholds(ranges) {
+      if (!ranges.length) return { low: 120, high: 175 };
+      const sorted = [...ranges].sort((a, b) => a - b);
+      const low  = sorted[Math.floor(sorted.length * 0.25)]; // P25 → dood/gemiddeld boundary
+      const high = sorted[Math.floor(sorted.length * 0.75)]; // P75 → gemiddeld/spring boundary
+      return { low, high };
+    }
+
+    function classifyQuality(range_cm, thresholds) {
       if (range_cm == null) return 'onbekend';
-      if (range_cm < 120)  return 'dood';
-      if (range_cm < 175)  return 'gemiddeld';
+      if (range_cm < thresholds.low)  return 'dood';
+      if (range_cm < thresholds.high) return 'gemiddeld';
       return 'spring';
     }
 
     /**
-     * Convert flat extremes array into enriched day objects, sorted by date.
-     * Each day: { localDate, dayName, dayNum, monthShort, monthLabel, monthKey,
-     *             isWeekend, isToday, events[], range_cm, quality,
-     *             hasDaytimeHW, daytimeHW }
+     * Build enriched day objects from the flat extremes array.
+     * Thresholds are derived from the full year's worth of ranges (P25/P75).
      */
     function buildDays(extremes) {
       const todayKey = localDateKey(new Date());
       const dayMap   = new Map();
 
+      // First pass: group events into days
       for (const e of extremes) {
         const d   = new Date(e.time);
         const key = localDateKey(d);
         if (!dayMap.has(key)) {
-          const dayName = d.toLocaleDateString('nl-NL', { weekday: 'short', timeZone: TZ })
-                           .replace(/\./g, '').toLowerCase();          // "za", "zo", "ma" …
-          const dayNum      = parseInt(d.toLocaleDateString('nl-NL', { day: 'numeric',    timeZone: TZ }));
-          const monthShort  = d.toLocaleDateString('nl-NL', { month: 'short',   timeZone: TZ }).replace(/\./g, '').toLowerCase();
-          const monthLabel  = d.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric', timeZone: TZ });
-          const monthKey    = key.substring(0, 7);                     // "2026-06"
+          const dayName    = d.toLocaleDateString('nl-NL', { weekday: 'short', timeZone: TZ })
+                              .replace(/\./g, '').toLowerCase();
+          const dayNum     = parseInt(d.toLocaleDateString('nl-NL', { day: 'numeric', timeZone: TZ }));
+          const monthLabel = d.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric', timeZone: TZ });
+          const monthKey   = key.substring(0, 7); // "2026-06"
 
           dayMap.set(key, {
             localDate: key, dayName, dayNum,
-            monthShort, monthLabel, monthKey,
+            monthLabel, monthKey,
             isWeekend: ['za', 'zo'].includes(dayName),
             isToday:   key === todayKey,
             events: [],
             range_cm: null, quality: 'onbekend',
-            hasDaytimeHW: false, daytimeHW: null,
+            hasDaytimeHW: false,
           });
         }
         dayMap.get(key).events.push({ time: e.time, type: e.type, height_cm: e.height_cm });
       }
 
-      // Enrich each day with range, quality, daytime HW
+      // Second pass: compute tidal range per day
       for (const day of dayMap.values()) {
         const hws = day.events.filter(e => e.type === 'hoogwater');
         const lws = day.events.filter(e => e.type === 'laagwater');
         if (hws.length && lws.length) {
           day.range_cm = Math.max(...hws.map(e => e.height_cm)) -
                          Math.min(...lws.map(e => e.height_cm));
-          day.quality  = classifyQuality(day.range_cm);
         }
-        // Daytime HW: hoogwater between 08:00 and 17:00
-        day.daytimeHW    = hws.find(e => { const h = hourInTZ(e.time); return h >= 8 && h < 17; }) || null;
-        day.hasDaytimeHW = !!day.daytimeHW;
+        // Mark daytime HW (08:00–17:00) for the left-border highlight
+        day.hasDaytimeHW = hws.some(e => { const h = hourInTZ(e.time); return h >= 8 && h < 17; });
       }
 
-      return [...dayMap.values()].sort((a, b) => a.localDate.localeCompare(b.localDate));
-    }
+      // Third pass: compute data-driven thresholds and classify
+      const allRanges  = [...dayMap.values()].map(d => d.range_cm).filter(r => r != null);
+      const thresholds = computeThresholds(allRanges);
 
-    function groupByMonth(days) {
-      const map = new Map();
-      for (const day of days) {
-        if (!map.has(day.monthKey))
-          map.set(day.monthKey, { monthKey: day.monthKey, monthLabel: day.monthLabel, days: [] });
-        map.get(day.monthKey).days.push(day);
+      for (const day of dayMap.values()) {
+        day.quality = classifyQuality(day.range_cm, thresholds);
       }
-      return [...map.values()];
+
+      return {
+        days:       [...dayMap.values()].sort((a, b) => a.localDate.localeCompare(b.localDate)),
+        thresholds, // expose so we can show them in the legend
+      };
     }
 
-    // ── Shared rendering helpers ───────────────────────────────────────
+    // ══════════════════════════════════════════════════════════════════
+    // Rendering
+    // ══════════════════════════════════════════════════════════════════
 
-    function evChips(events, markDaytime) {
+    function evChips(events) {
       return events.map(e => {
         const cls = e.type === 'hoogwater' ? 'hw' : 'lw';
         const lbl = e.type === 'hoogwater' ? 'HW' : 'LW';
-        const dt  = markDaytime && e.type === 'hoogwater' &&
+        // Subtle outline on daytime HW chips (08:00–17:00)
+        const dt  = e.type === 'hoogwater' &&
                     (() => { const h = hourInTZ(e.time); return h >= 8 && h < 17; })();
         return `<span class="ev-chip ${cls}${dt ? ' daytime' : ''}">${lbl}&nbsp;${fmtTime(e.time)}</span>`;
       }).join('');
     }
 
-    function qPill(day, showRange) {
+    function rangePill(day) {
       if (day.range_cm == null) return '';
-      const txt = showRange ? `${(day.range_cm / 100).toFixed(2)}m` : day.quality;
-      return `<span class="quality-pill q-${day.quality}">${txt}</span>`;
+      return `<span class="range-pill q-${day.quality}">${fmtRangeM(day.range_cm)}</span>`;
     }
 
-    // ══════════════════════════════════════════════════════════════════
-    // View A – Weekend-rooster
-    // Weekends only, grouped by month. Daytime HW chips outlined.
-    // ══════════════════════════════════════════════════════════════════
-    function renderViewA(days) {
-      const months = groupByMonth(days.filter(d => d.isWeekend));
-      if (!months.length) return '<div class="table-state">Geen data beschikbaar</div>';
-
-      return months.map(m => {
-        const rows = m.days.map(day => {
-          const cls = ['day-row',
-            day.isToday      ? 'today'      : '',
-            day.hasDaytimeHW ? 'daytime-hw' : '',
-          ].filter(Boolean).join(' ');
-          const todayId = day.isToday ? ' id="today-marker-a"' : '';
-          return `<div class="${cls}"${todayId}>`
-               + `<span class="day-label"><span class="dn">${day.dayName}</span>&nbsp;${day.dayNum}</span>`
-               + `<div class="day-events-row">${evChips(day.events, true)}</div>`
-               + `${qPill(day, false)}</div>`;
-        }).join('');
-        return `<div class="month-header">${m.monthLabel}</div>${rows}`;
-      }).join('');
+    function renderLegend(thresholds) {
+      return `<div class="table-legend">`
+           + `<span style="color:#7dd3fc;font-size:10px;margin-right:4px;">Getijverschil:</span>`
+           + `<span class="legend-item"><span class="legend-dot q-dood"></span>dood&nbsp;&lt;&nbsp;${fmtRangeM(thresholds.low)}</span>`
+           + `<span class="legend-item"><span class="legend-dot q-gemiddeld"></span>gemiddeld</span>`
+           + `<span class="legend-item"><span class="legend-dot q-spring"></span>spring&nbsp;&gt;&nbsp;${fmtRangeM(thresholds.high)}</span>`
+           + `</div>`;
     }
 
-    // ══════════════════════════════════════════════════════════════════
-    // View B – Duikkansen
-    // Weekend days where HW falls between 08:00 and 17:00.
-    // ══════════════════════════════════════════════════════════════════
-    function renderViewB(days) {
-      const opps = days.filter(d => d.isWeekend && d.hasDaytimeHW);
-      if (!opps.length)
-        return '<div class="table-state">Geen duikkansen gevonden</div>';
+    function renderTable(extremes) {
+      const { days, thresholds } = buildDays(extremes);
 
-      const intro = `<div class="view-b-intro">`
-                  + `Weekenden met HW 08:00–17:00 · geschikt voor dagduiken`
-                  + `</div>`;
+      // Group days by month
+      const monthMap = new Map();
+      for (const day of days) {
+        if (!monthMap.has(day.monthKey))
+          monthMap.set(day.monthKey, { label: day.monthLabel, days: [] });
+        monthMap.get(day.monthKey).days.push(day);
+      }
 
-      const rows = opps.map(day => {
-        const cls = ['opp-row',
-          day.isToday             ? 'today' : '',
-          day.quality === 'dood'  ? 'neap'  : '',
-        ].filter(Boolean).join(' ');
-        const todayId  = day.isToday ? ' id="today-marker-b"' : '';
-        const hw       = day.daytimeHW;
-        const rangeStr = day.range_cm != null ? `↕&nbsp;${(day.range_cm / 100).toFixed(2)}m` : '';
+      let html = renderLegend(thresholds);
 
-        return `<div class="${cls}"${todayId}>`
-             + `<div class="opp-date">`
-             + `<span class="opp-dayname">${day.dayName}</span>`
-             + `<span class="opp-datenum">${day.dayNum}&nbsp;${day.monthShort}</span>`
-             + `</div>`
-             + `<div class="opp-hw">`
-             + `<span class="hw-time">HW&nbsp;${fmtTime(hw.time)}</span>`
-             + `<span class="hw-height">${fmtHeightM(hw.height_cm)}</span>`
-             + `</div>`
-             + `<div class="opp-meta">`
-             + `${qPill(day, false)}`
-             + `<span class="opp-range">${rangeStr}</span>`
-             + `</div></div>`;
-      }).join('');
-
-      return intro + rows;
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // View C – Volledig
-    // All days, grouped by month. Weekends highlighted, range shown.
-    // ══════════════════════════════════════════════════════════════════
-    function renderViewC(days) {
-      const months = groupByMonth(days);
-      if (!months.length) return '<div class="table-state">Geen data beschikbaar</div>';
-
-      return months.map(m => {
-        const rows = m.days.map(day => {
+      for (const [, month] of monthMap) {
+        html += `<div class="month-header">${month.label}</div>`;
+        for (const day of month.days) {
           const cls = ['day-row',
             day.isToday      ? 'today'      : '',
             day.isWeekend    ? 'weekend'    : '',
             day.hasDaytimeHW ? 'daytime-hw' : '',
           ].filter(Boolean).join(' ');
-          const todayId = day.isToday ? ' id="today-marker-c"' : '';
-          return `<div class="${cls}"${todayId}>`
-               + `<span class="day-label"><span class="dn">${day.dayName}</span>&nbsp;${day.dayNum}</span>`
-               + `<div class="day-events-row">${evChips(day.events, true)}</div>`
-               + `${qPill(day, true)}</div>`;
-        }).join('');
-        return `<div class="month-header">${m.monthLabel}</div>${rows}`;
-      }).join('');
+          const todayId = day.isToday ? ' id="today-marker"' : '';
+
+          html += `<div class="${cls}"${todayId}>`
+                + `<span class="day-label"><span class="dn">${day.dayName}</span>&nbsp;${day.dayNum}</span>`
+                + `<div class="day-events-row">${evChips(day.events)}</div>`
+                + `${rangePill(day)}</div>`;
+        }
+      }
+
+      document.getElementById('table-content').innerHTML = html;
     }
 
-    // ── Render all three views into their containers ───────────────────
-    function renderTableViews(extremes) {
-      const days = buildDays(extremes);
-      document.getElementById('view-a-content').innerHTML = renderViewA(days);
-      document.getElementById('view-b-content').innerHTML = renderViewB(days);
-      document.getElementById('view-c-content').innerHTML = renderViewC(days);
-    }
-
-    /** Scroll the panel so today's row is near the top (below sticky header). */
-    function scrollToToday(view) {
-      const panel    = document.getElementById('table-panel');
-      const markerMap = { A: 'today-marker-a', B: 'today-marker-b', C: 'today-marker-c' };
-      const marker   = document.getElementById(markerMap[view]);
+    function scrollToToday() {
+      const panel  = document.getElementById('table-panel');
+      const marker = document.getElementById('today-marker');
       if (!marker || !panel) return;
       const panelRect  = panel.getBoundingClientRect();
       const markerRect = marker.getBoundingClientRect();
-      // Scroll so marker sits ~100 px below the sticky header
-      panel.scrollTop = panel.scrollTop + (markerRect.top - panelRect.top) - 100;
+      panel.scrollTop  = panel.scrollTop + (markerRect.top - panelRect.top) - 100;
     }
 
     // ── Clock ─────────────────────────────────────────────────────────
@@ -641,7 +540,6 @@
       loading.classList.add('hidden');
       setTimeout(() => loading.remove(), 350);
 
-      // Badge is hidden by the table panel (z-index 950 > badge 900)
       const badge = document.getElementById('count-badge');
       badge.textContent = `${locations.length} locaties`;
       badge.style.display = 'block';
