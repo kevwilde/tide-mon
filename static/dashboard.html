@@ -25,6 +25,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
 
   <link rel="stylesheet" href="/static/style.css" />
 </head>
@@ -202,68 +204,66 @@
 
       <!-- ── Now card ──────────────────────────────────────────────── -->
       <div x-show="selectedLocation"
-           class="mx-3 mt-2 mb-1 flex-shrink-0 rounded-xl border p-4
-                  transition-colors duration-300"
-           :class="diveStatus ? statusColor : 'bg-ocean-900/60 border-ocean-800/50'">
+           class="mx-3 mt-2 mb-1 flex-shrink-0 rounded-xl border border-ocean-800/50
+                  bg-ocean-900/60 p-4">
 
         <template x-if="loadingTide && !diveStatus">
           <p class="text-xs text-ocean-500 animate-pulse">Laden…</p>
         </template>
 
         <template x-if="diveStatus || nowFlowStr">
-          <div class="flex flex-wrap items-start gap-4">
+          <div class="flex items-center gap-6">
 
-            <!-- Left: speed + status -->
-            <div class="flex-1 min-w-0">
-              <!-- Badge row -->
-              <div class="flex items-center gap-2 mb-1">
-                <span class="w-2.5 h-2.5 rounded-full flex-shrink-0 ring-1 ring-white/20"
-                      :class="statusDot"></span>
-                <span class="text-xs font-bold uppercase tracking-widest"
-                      :class="statusTextColor"
-                      x-text="statusLabel"></span>
-              </div>
-
-              <!-- Big flow speed -->
-              <div class="flex items-baseline gap-1.5">
+            <!-- Current flow speed -->
+            <div class="flex-shrink-0">
+              <p class="text-xs font-bold uppercase tracking-widest text-ocean-600 mb-0.5">
+                Current
+              </p>
+              <div class="flex items-baseline gap-1">
                 <span class="text-4xl font-bold tabular-nums leading-none text-white"
                       x-text="nowFlowStr ?? '—'"></span>
                 <span class="text-sm text-ocean-400">m/s</span>
               </div>
-
-              <!-- Detail label -->
-              <p class="mt-1 text-xs text-ocean-300 leading-snug"
-                 x-text="diveStatus?.label"></p>
             </div>
 
-            <!-- Right: window timing -->
-            <div class="flex-shrink-0 text-right">
-              <!-- Active window -->
-              <template x-if="diveStatus?.in_window && diveStatus?.active_window">
-                <div>
-                  <p class="text-xs text-ocean-400 mb-0.5">Venster actief</p>
-                  <p class="text-sm font-mono text-green-300">
-                    <span x-text="fmtTime(diveStatus.active_window.window_start)"></span>
-                    –
-                    <span x-text="fmtTime(diveStatus.active_window.window_end)"></span>
-                  </p>
-                </div>
-              </template>
+            <!-- Divider -->
+            <div class="self-stretch w-px bg-ocean-800/60 flex-shrink-0"></div>
 
-              <!-- Next window -->
-              <template x-if="!diveStatus?.in_window && diveStatus?.next_window">
-                <div>
-                  <p class="text-xs text-ocean-400 mb-0.5">Volgend venster</p>
-                  <p class="text-sm font-mono text-ocean-200">
-                    <span x-text="fmtTime(diveStatus.next_window.window_start)"></span>
-                    –
-                    <span x-text="fmtTime(diveStatus.next_window.window_end)"></span>
-                  </p>
-                  <p class="text-xs text-ocean-500 mt-0.5"
-                     x-text="diveStatus.next_window.duration_min + ' min'"></p>
-                </div>
-              </template>
-            </div>
+            <!-- Active window -->
+            <template x-if="diveStatus?.in_window && diveStatus?.active_window">
+              <div class="min-w-0">
+                <p class="text-xs font-bold uppercase tracking-widest text-green-500 mb-0.5">
+                  Venster actief
+                </p>
+                <p class="text-sm font-mono text-green-300 leading-snug">
+                  <span x-text="fmtTime(diveStatus.active_window.window_start)"></span>
+                  –
+                  <span x-text="fmtTime(diveStatus.active_window.window_end)"></span>
+                </p>
+                <p class="text-xs text-ocean-500 mt-0.5" x-text="diveStatus.label"></p>
+              </div>
+            </template>
+
+            <!-- Next window (no active window) -->
+            <template x-if="!diveStatus?.in_window && diveStatus?.next_window">
+              <div class="min-w-0">
+                <p class="text-xs font-bold uppercase tracking-widest text-ocean-600 mb-0.5">
+                  Volgend duikvenster
+                </p>
+                <p class="text-sm font-mono text-ocean-200 leading-snug">
+                  <span x-text="fmtDateTime(diveStatus.next_window.window_start)"></span>
+                  –
+                  <span x-text="fmtTime(diveStatus.next_window.window_end)"></span>
+                </p>
+                <p class="text-xs text-ocean-500 mt-0.5"
+                   x-text="diveStatus.next_window.duration_min + ' min'"></p>
+              </div>
+            </template>
+
+            <!-- No window data at all -->
+            <template x-if="!diveStatus?.in_window && !diveStatus?.next_window">
+              <p class="text-xs text-ocean-600">Geen vensterdata beschikbaar.</p>
+            </template>
 
           </div>
         </template>
@@ -306,6 +306,12 @@
         <span class="flex items-center gap-1">
           <span class="inline-block w-2 h-2 rounded-full bg-amber-400 opacity-75"></span> LW
         </span>
+        <button @click="typeof _flowChart !== 'undefined' && _flowChart?.resetZoom()"
+                class="ml-auto text-ocean-700 hover:text-ocean-400 transition-colors
+                       text-xs leading-none py-0.5 px-1.5 rounded border border-ocean-800
+                       hover:border-ocean-600">
+          reset zoom
+        </button>
       </div>
 
       <!-- ── Upcoming events (HW/LW + dive windows) ──────────────── -->

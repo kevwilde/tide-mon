@@ -50,6 +50,14 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
   const extremes    = tideInfo?.extremes    || [];
   const diveWindows = tideInfo?.dive_windows || [];
 
+  // ── Initial x-axis window: 1 h back → 36 h ahead ────────────────────────
+  const H          = 3_600_000;
+  const nowMs      = Date.now();
+  const dataStart  = data[0].x.getTime();
+  const dataEnd    = data[data.length - 1].x.getTime();
+  const xMin       = Math.max(dataStart, nowMs - H);
+  const xMax       = Math.min(dataEnd,   nowMs + 36 * H);
+
   // ── Plugin: "Nu" vertical line ───────────────────────────────────────────
   const nowPlugin = {
     id: 'nowLine',
@@ -182,17 +190,36 @@ function buildOrUpdateFlowChart(series, tideInfo = null) {
             label: item => ` ${item.parsed.y.toFixed(2)} m/s`,
           },
         },
+        zoom: {
+          pan: {
+            enabled: true,
+            mode: 'x',
+          },
+          zoom: {
+            wheel: { enabled: true },
+            pinch: { enabled: true },
+            mode: 'x',
+          },
+          limits: {
+            x: {
+              min: dataStart,
+              max: dataEnd,
+              minRange: 2 * H,   // can't zoom tighter than 2 h
+            },
+          },
+        },
       },
       scales: {
         x: {
           type: 'time',
+          min: xMin,
+          max: xMax,
           time: {
-            unit: 'hour',
             displayFormats: { hour: 'HH:mm', day: 'dd MMM' },
           },
           ticks: {
             color: 'rgb(100,116,139)',
-            maxTicksLimit: 12,
+            maxTicksLimit: 10,
             font: { size: 10 },
           },
           grid: { color: 'rgba(30,58,138,0.25)' },

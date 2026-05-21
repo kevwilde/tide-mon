@@ -128,6 +128,64 @@ async def api_flow_timeseries(
 # API routes – tide (HW/LW + dive windows)
 # ---------------------------------------------------------------------------
 
+@app.get("/api/tide/extremes")
+async def api_tide_extremes(
+    station: str = Query("stavenisse", description="Tide gauge station code"),
+    days: int = Query(14, ge=1, le=400, description="Days ahead to fetch"),
+) -> JSONResponse:
+    """
+    Return astronomical HW/LW extremes for a tide gauge station.
+
+    Response::
+
+        {
+            "station":       "stavenisse",
+            "station_label": "Stavenisse",
+            "extremes": [
+                {"time": "...", "type": "hoogwater", "height_cm": 187.0,
+                 "source": "astronomisch"},
+                ...
+            ]
+        }
+    """
+    if station not in LOCATIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown station '{station}'. Valid: {list(LOCATIONS.keys())}",
+        )
+
+    now = datetime.now(tz=timezone.utc)
+    range_start = now - timedelta(hours=1)
+    range_end   = now + timedelta(days=days)
+
+    # Fetch in 90-day chunks to stay within RWS API limits
+    CHUNK_DAYS = 90
+    all_extremes: list[dict] = []
+    chunk_start = range_start
+    while chunk_start < range_end:
+        chunk_end = min(chunk_start + timedelta(days=CHUNK_DAYS), range_end)
+        chunk = await fetch_tide_extremes(station, chunk_start, chunk_end)
+        all_extremes.extend(chunk)
+        chunk_start = chunk_end
+
+    # Deduplicate (chunk boundaries may overlap by 1 event) and sort
+    seen: set[str] = set()
+    unique: list[dict] = []
+    for e in all_extremes:
+        if e["time"] not in seen:
+            seen.add(e["time"])
+            unique.append(e)
+    unique.sort(key=lambda x: x["time"])
+
+    return JSONResponse(
+        {
+            "station": station,
+            "station_label": LOCATIONS[station]["label"],
+            "extremes": unique,
+        }
+    )
+
+
 @app.get("/api/tide/info")
 async def api_tide_info(
     location: str = Query(..., description="RWsOS flow location code"),
