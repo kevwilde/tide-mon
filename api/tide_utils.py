@@ -29,6 +29,7 @@ NOMINAL_HALF_PERIOD_MIN = 372.6
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def parse_iso(ts: str) -> datetime:
     """Parse an ISO-8601 string (with +HH:MM offset or Z) to an aware datetime."""
     ts_clean = ts.replace("Z", "+00:00")
@@ -55,6 +56,7 @@ _parse_iso = parse_iso
 # ---------------------------------------------------------------------------
 # Peak / trough detection
 # ---------------------------------------------------------------------------
+
 
 def detect_extremes_from_series(series: list[dict]) -> list[dict]:
     """
@@ -110,9 +112,15 @@ def detect_extremes_from_series(series: list[dict]) -> list[dict]:
             curr = _parse_iso(e["time"])
             if (curr - last).total_seconds() < 30 * 60:
                 # Keep the more extreme one
-                if e["type"] == "hoogwater" and e["height_cm"] > merged[-1]["height_cm"]:
+                if (
+                    e["type"] == "hoogwater"
+                    and e["height_cm"] > merged[-1]["height_cm"]
+                ):
                     merged[-1] = e
-                elif e["type"] == "laagwater" and e["height_cm"] < merged[-1]["height_cm"]:
+                elif (
+                    e["type"] == "laagwater"
+                    and e["height_cm"] < merged[-1]["height_cm"]
+                ):
                     merged[-1] = e
                 continue
         merged.append(e)
@@ -199,19 +207,27 @@ def calculate_diving_windows(
 
         # --- Half-period on the "before" side ---
         if i > 0:
-            T_before = _half_period_min(_parse_iso(extremes[i - 1]["time"]), turn)
+            T_before = _half_period_min(
+                _parse_iso(extremes[i - 1]["time"]), turn
+            )
         elif i < len(extremes) - 1:
             # First extreme: mirror the "after" side
-            T_before = _half_period_min(turn, _parse_iso(extremes[i + 1]["time"]))
+            T_before = _half_period_min(
+                turn, _parse_iso(extremes[i + 1]["time"])
+            )
         else:
             T_before = NOMINAL_HALF_PERIOD_MIN
 
         # --- Half-period on the "after" side ---
         if i < len(extremes) - 1:
-            T_after = _half_period_min(turn, _parse_iso(extremes[i + 1]["time"]))
+            T_after = _half_period_min(
+                turn, _parse_iso(extremes[i + 1]["time"])
+            )
         elif i > 0:
             # Last extreme: mirror the "before" side
-            T_after = _half_period_min(_parse_iso(extremes[i - 1]["time"]), turn)
+            T_after = _half_period_min(
+                _parse_iso(extremes[i - 1]["time"]), turn
+            )
         else:
             T_after = NOMINAL_HALF_PERIOD_MIN
 
@@ -273,12 +289,8 @@ def get_current_status(
         now = now.replace(tzinfo=timezone.utc)
 
     # Find the next turning point
-    future_windows = [
-        w for w in windows if w["extreme_time"] > now
-    ]
-    past_windows = [
-        w for w in windows if w["extreme_time"] <= now
-    ]
+    future_windows = [w for w in windows if w["extreme_time"] > now]
+    past_windows = [w for w in windows if w["extreme_time"] <= now]
     future_windows.sort(key=lambda w: w["extreme_time"])
 
     # Check if we are inside a safe window
@@ -296,11 +308,15 @@ def get_current_status(
 
     if active_window:
         # Inside a slack window
-        mins_left = int((active_window["window_end"] - now).total_seconds() / 60)
+        mins_left = int(
+            (active_window["window_end"] - now).total_seconds() / 60
+        )
         label = f"Slack water – {mins_left} min remaining"
         status = _STATUS_SAFE
     elif next_window and minutes_to_next is not None:
-        mins_to_open = int((next_window["window_start"] - now).total_seconds() / 60)
+        mins_to_open = int(
+            (next_window["window_start"] - now).total_seconds() / 60
+        )
         if mins_to_open <= 0:
             # Window start is in the past but extreme is in future – inside
             label = f"Slack water – {minutes_to_next} min to turn"
@@ -310,7 +326,9 @@ def get_current_status(
             status = _STATUS_CAUTION
         else:
             type_str = "HW" if next_window["type"] == "hoogwater" else "LW"
-            label = f"Next {type_str} in {minutes_to_next} min – not safe to enter"
+            label = (
+                f"Next {type_str} in {minutes_to_next} min – not safe to enter"
+            )
             status = _STATUS_DANGER
     else:
         label = "No upcoming data"
@@ -320,23 +338,52 @@ def get_current_status(
         "status": status,
         "label": label,
         "minutes_to_next_turn": minutes_to_next,
-        "next_extreme": {
-            "time": next_window["extreme_time"].isoformat() if next_window else None,
-            "type": next_window["type"] if next_window else None,
-            "height_cm": next_window["height_cm"] if next_window else None,
-        } if next_window else None,
+        "next_extreme": (
+            {
+                "time": (
+                    next_window["extreme_time"].isoformat()
+                    if next_window
+                    else None
+                ),
+                "type": next_window["type"] if next_window else None,
+                "height_cm": next_window["height_cm"] if next_window else None,
+            }
+            if next_window
+            else None
+        ),
         "in_window": active_window is not None,
-        "window": {
-            "start": active_window["window_start"].isoformat(),
-            "end": active_window["window_end"].isoformat(),
-            "type": active_window["type"],
-        } if active_window else None,
+        "window": (
+            {
+                "start": active_window["window_start"].isoformat(),
+                "end": active_window["window_end"].isoformat(),
+                "type": active_window["type"],
+            }
+            if active_window
+            else None
+        ),
     }
 
 
 # ---------------------------------------------------------------------------
 # Dive windows derived directly from a flow-speed time series
 # ---------------------------------------------------------------------------
+
+
+def _interpolate_crossing(
+    t0: str, v0: float, t1: str, v1: float, threshold: float
+) -> str:
+    """Return ISO timestamp of the moment a linearly-changing value crosses *threshold*.
+
+    Performs linear interpolation between (t0, v0) and (t1, v1).  The result is
+    clamped to [t0, t1] by construction (frac ∈ [0, 1]).
+    """
+    if v1 == v0:
+        return t0
+    dt_s = (_parse_iso(t1) - _parse_iso(t0)).total_seconds()
+    frac = (threshold - v0) / (v1 - v0)
+    crossing = _parse_iso(t0) + timedelta(seconds=frac * dt_s)
+    return crossing.isoformat()
+
 
 def find_dive_windows_from_flow(
     series: list[dict],
@@ -374,45 +421,21 @@ def find_dive_windows_from_flow(
     in_window = False
     w_start: str | None = None
     w_end: str | None = None
+    w_end_val: float | None = (
+        None  # speed value at w_end (for exit interpolation)
+    )
+    prev_t: str | None = None
+    prev_val: float | None = None
 
-    for point in series:
-        val = point.get("value")
-        t = point["time"]
-
-        if val is not None and val <= threshold_ms:
-            if not in_window:
-                in_window = True
-                w_start = t
-            w_end = t  # keep extending
-        else:
-            if in_window:
-                in_window = False
-                assert w_start and w_end
-                dur = round(
-                    (_parse_iso(w_end) - _parse_iso(w_start)).total_seconds() / 60
-                )
-                windows.append(
-                    {
-                        "window_start": w_start,
-                        "window_end": w_end,
-                        "duration_min": dur,
-                        "threshold_ms": threshold_ms,
-                        "basis": "flow_data",
-                        "associated_extreme_time": None,
-                        "associated_extreme_type": None,
-                        "associated_height_cm": None,
-                    }
-                )
-
-    # Close any open window at end of series
-    if in_window and w_start and w_end:
+    def _flush(actual_end: str) -> None:
+        assert w_start
         dur = round(
-            (_parse_iso(w_end) - _parse_iso(w_start)).total_seconds() / 60
+            (_parse_iso(actual_end) - _parse_iso(w_start)).total_seconds() / 60
         )
         windows.append(
             {
                 "window_start": w_start,
-                "window_end": w_end,
+                "window_end": actual_end,
                 "duration_min": dur,
                 "threshold_ms": threshold_ms,
                 "basis": "flow_data",
@@ -422,12 +445,54 @@ def find_dive_windows_from_flow(
             }
         )
 
+    for point in series:
+        val = point.get("value")
+        t = point["time"]
+
+        if val is not None and val <= threshold_ms:
+            if not in_window:
+                in_window = True
+                # Interpolate exact entry crossing when previous point was above threshold
+                if (
+                    prev_val is not None
+                    and prev_val > threshold_ms
+                    and prev_t is not None
+                ):
+                    w_start = _interpolate_crossing(
+                        prev_t, prev_val, t, val, threshold_ms
+                    )
+                else:
+                    w_start = t
+            w_end = t
+            w_end_val = val
+        else:
+            if in_window:
+                in_window = False
+                assert w_end is not None
+                # Interpolate exact exit crossing when current point is above threshold
+                if val is not None and w_end_val is not None:
+                    actual_end = _interpolate_crossing(
+                        w_end, w_end_val, t, val, threshold_ms
+                    )
+                else:
+                    actual_end = w_end
+                _flush(actual_end)
+
+        if val is not None:
+            prev_t = t
+            prev_val = val
+
+    # Close any open window at end of series
+    if in_window and w_end is not None:
+        _flush(w_end)
+
     return windows
 
 
 # ---------------------------------------------------------------------------
 # Status engine (flow-data windows + astronomical extremes)
 # ---------------------------------------------------------------------------
+
 
 def get_dive_status(
     dive_windows: list[dict],
@@ -478,9 +543,9 @@ def get_dive_status(
         )
         ext_type = active_window.get("associated_extreme_type", "")
         type_suffix = (
-            " HW" if ext_type == "hoogwater"
-            else " LW" if ext_type == "laagwater"
-            else ""
+            " HW"
+            if ext_type == "hoogwater"
+            else " LW" if ext_type == "laagwater" else ""
         )
         label = f"Kentering{type_suffix} – {mins_left} min resterend"
         status = _STATUS_SAFE
@@ -492,7 +557,8 @@ def get_dive_status(
         if mins_to_open <= 0:
             # window_start is past but window_end is future
             mins_left = int(
-                (_parse_iso(next_window["window_end"]) - now).total_seconds() / 60
+                (_parse_iso(next_window["window_end"]) - now).total_seconds()
+                / 60
             )
             label = f"Kentering – {mins_left} min resterend"
             status = _STATUS_SAFE
@@ -502,10 +568,13 @@ def get_dive_status(
         else:
             if next_extreme:
                 mins_to_ext = int(
-                    (_parse_iso(next_extreme["time"]) - now).total_seconds() / 60
+                    (_parse_iso(next_extreme["time"]) - now).total_seconds()
+                    / 60
                 )
                 type_str = "HW" if next_extreme["type"] == "hoogwater" else "LW"
-                label = f"Volgende {type_str} in {mins_to_ext} min – niet veilig"
+                label = (
+                    f"Volgende {type_str} in {mins_to_ext} min – niet veilig"
+                )
             else:
                 label = f"Venster opent in {mins_to_open} min – niet veilig"
             status = _STATUS_DANGER
@@ -527,20 +596,36 @@ def get_dive_status(
         "status": status,
         "label": label,
         "in_window": active_window is not None,
-        "active_window": {
-            "window_start": active_window["window_start"],
-            "window_end": active_window["window_end"],
-            "associated_extreme_type": active_window.get("associated_extreme_type"),
-        } if active_window else None,
-        "next_window": {
-            "window_start": next_window["window_start"],
-            "window_end": next_window["window_end"],
-            "duration_min": next_window.get("duration_min"),
-            "associated_extreme_type": next_window.get("associated_extreme_type"),
-        } if next_window else None,
-        "next_extreme": {
-            "time": next_extreme["time"],
-            "type": next_extreme["type"],
-            "height_cm": next_extreme.get("height_cm"),
-        } if next_extreme else None,
+        "active_window": (
+            {
+                "window_start": active_window["window_start"],
+                "window_end": active_window["window_end"],
+                "associated_extreme_type": active_window.get(
+                    "associated_extreme_type"
+                ),
+            }
+            if active_window
+            else None
+        ),
+        "next_window": (
+            {
+                "window_start": next_window["window_start"],
+                "window_end": next_window["window_end"],
+                "duration_min": next_window.get("duration_min"),
+                "associated_extreme_type": next_window.get(
+                    "associated_extreme_type"
+                ),
+            }
+            if next_window
+            else None
+        ),
+        "next_extreme": (
+            {
+                "time": next_extreme["time"],
+                "type": next_extreme["type"],
+                "height_cm": next_extreme.get("height_cm"),
+            }
+            if next_extreme
+            else None
+        ),
     }

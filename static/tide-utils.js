@@ -170,7 +170,27 @@ function calculateDivingWindows(extremes, vmaxMs, thresholdMs = TIDE_THRESHOLD_M
 // ─── Dive windows from actual flow series ────────────────────────────────────
 
 /**
+ * Linear interpolation of the exact moment a value crosses *threshold*.
+ * Returns an ISO timestamp clamped between t0 and t1.
+ *
+ * @param {string} t0
+ * @param {number} v0
+ * @param {string} t1
+ * @param {number} v1
+ * @param {number} threshold
+ * @returns {string} ISO timestamp
+ */
+function _interpolateCrossing(t0, v0, t1, v1, threshold) {
+  if (v1 === v0) return t0;
+  const dtMs = new Date(t1) - new Date(t0);
+  const frac = (threshold - v0) / (v1 - v0);
+  return new Date(new Date(t0).getTime() + frac * dtMs).toISOString();
+}
+
+/**
  * Find contiguous intervals where current speed ≤ threshold.
+ * Entry and exit times are linearly interpolated between the bracketing
+ * 10-minute samples for ~5-minute accuracy.
  *
  * @param {Array<{time: string, value: number|null}>} series
  * @param {number} [thresholdMs=0.20]
@@ -178,16 +198,29 @@ function calculateDivingWindows(extremes, vmaxMs, thresholdMs = TIDE_THRESHOLD_M
  */
 function findDiveWindowsFromFlow(series, thresholdMs = TIDE_THRESHOLD_MS) {
   const windows = [];
-  let inWindow = false, wStart = null, wEnd = null;
+  let inWindow = false, wStart = null, wEnd = null, wEndVal = null;
+  let prevTime = null, prevVal = null;
 
   for (const { time, value } of series) {
     if (value != null && value <= thresholdMs) {
-      if (!inWindow) { inWindow = true; wStart = time; }
+      if (!inWindow) {
+        inWindow = true;
+        // Interpolate exact entry crossing
+        wStart = (prevVal != null && prevVal > thresholdMs)
+          ? _interpolateCrossing(prevTime, prevVal, time, value, thresholdMs)
+          : time;
+      }
       wEnd = time;
+      wEndVal = value;
     } else if (inWindow) {
       inWindow = false;
-      windows.push(_makeFlowWindow(wStart, wEnd, thresholdMs));
+      // Interpolate exact exit crossing
+      const actualEnd = (value != null && wEndVal != null)
+        ? _interpolateCrossing(wEnd, wEndVal, time, value, thresholdMs)
+        : wEnd;
+      windows.push(_makeFlowWindow(wStart, actualEnd, thresholdMs));
     }
+    if (value != null) { prevTime = time; prevVal = value; }
   }
   if (inWindow && wStart && wEnd) windows.push(_makeFlowWindow(wStart, wEnd, thresholdMs));
 
