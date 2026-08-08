@@ -2,8 +2,9 @@
 Tide Monitor – FastAPI application (v3: current-speed + HW/LW + dive windows)
 ==============================================================================
 Serves:
-  • GET  /                      → static/index.html
-  • GET  /static/*              → static assets
+  • GET  /                      → static/index.html (via StaticFiles html=True)
+  • GET  /dashboard             → static/dashboard.html
+  • GET  /*                     → static/* assets
   • GET  /api/flow/locations    → all locations with current-speed data
   • GET  /api/flow/timeseries   → SG_SOF_6.1.ms speed series for a location
   • GET  /api/tide/info         → HW/LW (astronomical) + flow-based dive windows
@@ -35,22 +36,6 @@ log = logging.getLogger(__name__)
 app = FastAPI(title="Tide Monitor – Oosterschelde Stroming", version="3.0.0")
 
 STATIC_DIR = Path(__file__).parent / "static"
-
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
-
-# ---------------------------------------------------------------------------
-# Root – serve the SPA
-# ---------------------------------------------------------------------------
-
-@app.get("/", include_in_schema=False)
-async def root() -> FileResponse:
-    return FileResponse(str(STATIC_DIR / "index.html"))
-
-
-@app.get("/dashboard", include_in_schema=False)
-async def dashboard() -> FileResponse:
-    return FileResponse(str(STATIC_DIR / "dashboard.html"))
 
 
 # ---------------------------------------------------------------------------
@@ -338,3 +323,20 @@ async def api_tide_info(
             "upcoming": upcoming,
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# Static file serving (must be last — API routes take priority)
+# ---------------------------------------------------------------------------
+
+@app.get("/", include_in_schema=False)
+async def root() -> FileResponse:
+    return FileResponse(str(STATIC_DIR / "index.html"))
+
+
+@app.get("/dashboard", include_in_schema=False)
+async def dashboard() -> FileResponse:
+    return FileResponse(str(STATIC_DIR / "dashboard.html"))
+
+
+app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")

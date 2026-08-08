@@ -30,3 +30,7 @@ ENV/
 # OS
 .DS_Store
 Thumbs.db
+
+# Large depth data files (track only processed GeoJSON under static/)
+*.gpkg
+dieptelijnen_50cm.geojson
