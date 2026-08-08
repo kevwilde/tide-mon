@@ -872,6 +872,8 @@
         const labelsData = await labelsResp.json();
 
         depthLayer = L.geoJSON(linesData, {
+          renderer: L.canvas({ padding: 0.5 }),
+          interactive: false,
           style: function(feature) {
             return depthStyle(feature.properties.contour);
           },
